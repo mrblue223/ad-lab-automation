@@ -1,7 +1,8 @@
 # =============================================================================
 #  network.tf — VNet, subnet, NSG
-#  All lab hosts share one subnet (10.0.2.0/24) so LLMNR/relay broadcast
-#  attacks work — the same layer-2 adjacency as the local VirtualBox network.
+#  All lab hosts share one subnet (10.0.2.0/24) so intra-lab AD traffic flows
+#  freely. The NSG opens the AD attack surface to YOUR IP only, so you can run
+#  the whole engagement from your home Kali over the internet.
 # =============================================================================
 
 resource "azurerm_virtual_network" "lab" {
@@ -18,37 +19,52 @@ resource "azurerm_subnet" "lab" {
   address_prefixes     = [var.address_space]
 }
 
-# NSG — only YOUR IP may reach RDP (3389) and WinRM (5986). Intra-subnet is open
-# so the attack traffic flows freely between lab hosts.
 resource "azurerm_network_security_group" "lab" {
   name                = "nsg-adlab"
   location            = azurerm_resource_group.lab.location
   resource_group_name = azurerm_resource_group.lab.name
 
+  # --- Management (RDP + WinRM) from your IP only ---
   security_rule {
-    name                       = "AllowRDPFromMe"
+    name                       = "AllowMgmtFromMe"
     priority                   = 100
     direction                  = "Inbound"
     access                     = "Allow"
     protocol                   = "Tcp"
     source_port_range          = "*"
-    destination_port_range     = "3389"
+    destination_port_ranges    = ["3389", "5985", "5986"]
     source_address_prefix      = var.allowed_source_ip
     destination_address_prefix = "*"
   }
 
+  # --- AD / pentest attack surface from your IP only ---
+  # Lets your home Kali run Kerberoasting, LDAP enum, BloodHound, SMB,
+  # DCSync, psexec, pass-the-hash, etc. straight against the lab.
   security_rule {
-    name                       = "AllowWinRMFromMe"
+    name                       = "AllowADAttackFromMe"
     priority                   = 110
     direction                  = "Inbound"
     access                     = "Allow"
-    protocol                   = "Tcp"
+    protocol                   = "*"
     source_port_range          = "*"
-    destination_port_range     = "5986"
+    destination_port_ranges = [
+      "53",    # DNS
+      "88",    # Kerberos
+      "135",   # RPC endpoint mapper
+      "139",   # NetBIOS
+      "389",   # LDAP
+      "445",   # SMB
+      "464",   # kpasswd
+      "636",   # LDAPS
+      "3268",  # Global Catalog
+      "3269",  # Global Catalog SSL
+      "49152-65535" # RPC dynamic range (DCSync/psexec)
+    ]
     source_address_prefix      = var.allowed_source_ip
     destination_address_prefix = "*"
   }
 
+  # --- Intra-subnet: lab hosts talk freely to each other ---
   security_rule {
     name                       = "AllowIntraSubnet"
     priority                   = 120

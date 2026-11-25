@@ -53,39 +53,45 @@ both deploy paths follow.
 
 ## Quick start
 
-### Prerequisites
-- **Local:** VirtualBox + Vagrant, Ansible, ~50 GB free disk
-- **Cloud:** Azure CLI (`az login`), Terraform, Ansible
-- Both: `make deps` once to install the Ansible collections
+### Cloud (Azure) — the one button ⭐
+
+From your Kali (needs `az`, `terraform`, `ansible`; run `az login` first):
+```bash
+./deploy-azure.sh
+```
+That's it. The script:
+1. detects your public IP and locks the lab firewall to it
+2. `terraform apply` → VNet + DC + 2 workstations + WinRM
+3. **auto-generates** the Ansible inventory (no copy/paste)
+4. waits for WinRM, then Ansible builds the whole domain
+5. prints `ATTACK_FROM_KALI.txt` with the public IPs and ready-to-run commands
+
+Then attack straight from your home Kali:
+```bash
+nxc smb <dc-public-ip> -u fcastle -p Password1 -d MARVEL.local
+```
+
+**Stop paying when idle** (keeps the disks, stops compute billing):
+```bash
+az vm deallocate --ids $(az vm list -g rg-adlab-marvel --query "[].id" -o tsv)
+az vm start      --ids $(az vm list -g rg-adlab-marvel --query "[].id" -o tsv)   # resume
+```
+**Nuke it:** `./destroy-azure.sh`
+
+> **Routed vs broadcast attacks:** from home over the internet you can run
+> everything that's *routed* — LDAP enum, BloodHound, Kerberoasting, DCSync,
+> pass-the-hash, psexec. The *broadcast* attacks (LLMNR/NBT-NS poisoning,
+> NTLM relay, mitm6) need layer-2 adjacency and won't cross the internet — for
+> those, deploy a Kali in-Azure on the same subnet (see `docs/deploy.md`).
 
 ### Local (VirtualBox)
 ```bash
-make up-local
-```
-That runs `vagrant up` (builds the 3 VMs) then Ansible (builds the domain). Tight on disk?
-`cd vagrant && vagrant up hydra-dc` brings them up one at a time.
-
-### Cloud (Azure)
-```bash
-cp terraform/terraform.tfvars.example terraform/terraform.tfvars
-# edit it: set allowed_source_ip (curl ifconfig.me) and admin_password
-make up-azure
-# copy the inventory hint from `terraform output` into ansible/inventory/azure.ini
-make configure INV=azure.ini
-```
-When you're done for the day, **stop paying**:
-```bash
-az vm deallocate --ids $(az vm list -g rg-adlab-marvel --query "[].id" -o tsv)
-# or fully remove:
-make destroy-azure
-```
-
-### Tear down local
-```bash
+make up-local        # vagrant up (3 VMs) + ansible (the domain)
 make destroy-local
 ```
+Tight on disk? `cd vagrant && vagrant up hydra-dc` brings them up one at a time.
 
-Run `make help` for all targets.
+Prerequisites: `make deps` once to install the Ansible collections. `make help` lists all targets.
 
 ---
 

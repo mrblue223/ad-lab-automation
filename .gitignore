@@ -12,3 +12,7 @@ ansible/collections/
 # Secrets
 *.pem
 *.key
+
+# Auto-generated at deploy time
+ansible/inventory/azure_generated.ini
+ATTACK_FROM_KALI.txt

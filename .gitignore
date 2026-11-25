@@ -1,0 +1,14 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+# Vagrant
+.vagrant/
+# Ansible
+*.retry
+ansible/collections/
+# Secrets
+*.pem
+*.key

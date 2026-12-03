@@ -1,11 +1,16 @@
 # AD Lab Automation — MARVEL.local (Vagrant + Terraform)
 
+![Terraform](https://img.shields.io/badge/IaC-Terraform-purple)
+![Ansible](https://img.shields.io/badge/Config-Ansible-red)
+![Azure](https://img.shields.io/badge/Cloud-Azure-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
+
 One-command deployment of a deliberately-vulnerable Active Directory lab, **locally** with
 Vagrant/VirtualBox **or** in the **cloud** with Terraform/Azure. Both paths share the same
 Ansible configuration, so the domain comes out identical either way.
 
-Companion to my [AD pentest write-ups](../ad-pentest-lab) — this repo *builds* the lab those
-attacks run against.
+Companion to my [AD pentest write-ups](https://github.com/mrblue223/ad-pentest-lab) — this repo
+*builds* the lab those attacks run against.
 
 > ⚠️ Deliberately insecure by design (weak passwords, no SMB signing, Defender/firewall off,
 > creds in a Description field). Deploy only in an isolated environment you own.
@@ -129,6 +134,12 @@ to your IP only; intra-subnet traffic is open so the broadcast attacks (LLMNR/re
   to join — the `microsoft.ad.domain`/`membership` modules handle the reboots.
 - **Same subnet on purpose:** both paths put all hosts in `10.0.2.0/24` so LLMNR/NBT-NS poisoning
   and SMB relay work (they need layer-2 adjacency).
+
+---
+
+## License
+
+[MIT](LICENSE)
 
 ---
 

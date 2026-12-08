@@ -1,0 +1,20 @@
+---
+# =============================================================================
+#  Playbook: makronomad-internal.yml
+#  Scenario add-on for the MakroNomad engagement. Run it AFTER the base domain
+#  (site.yml) is up. It layers the client-data / lost-laptop / data-handling
+#  findings onto the existing workstations — it does not rebuild the domain.
+#
+#  Run:
+#    cd ansible && ansible-playbook -i inventory/<inv> playbooks/makronomad-internal.yml
+#  or:
+#    make scenario-makronomad INV=<inv>
+#
+#  Target: the `workstations` group from your inventory. Safe + idempotent.
+# =============================================================================
+
+- name: "MakroNomad scenario — plant client-data, lost-laptop & data-handling findings"
+  hosts: workstations
+  gather_facts: false
+  roles:
+    - makronomad_data

@@ -1,7 +1,7 @@
 # =============================================================================
 #  AD Lab — one-command deploy. `make help` to see targets.
 # =============================================================================
-.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check lint validate
+.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check lint validate scenario-makronomad scenario-wordpress scenario-wordpress-down scenario-wordpress-vm
 
 RG ?= rg-adlab-marvel
 
@@ -49,6 +49,22 @@ configure:  ## Configure the domain via Ansible (INV=vagrant.ini|azure_generated
 
 check:  ## Health-check the DC (needs netexec); DC=<ip> for public mode
 	nxc smb $(or $(DC),10.0.2.10) -u fcastle -p Password1 -d MARVEL.local
+
+# ---------- MakroNomad engagement scenarios (optional; layered on the base lab) ----------
+# These are PICK-AND-CHOOSE. Deploy the base domain first (make azure / make up-local),
+# then run only the scenarios you want. See engagement/ for the write-ups.
+scenario-makronomad:  ## Plant client-data + lost-laptop + data-handling findings on workstations (INV=...)
+	cd ansible && ansible-playbook -i inventory/$(INV) playbooks/makronomad-internal.yml
+
+scenario-wordpress:  ## Vulnerable WordPress via Docker (easiest; runs on THIS host, port 8080)
+	cd scenarios/wordpress && docker compose up -d
+	@echo "WordPress -> http://localhost:8080  (see scenarios/wordpress/README.md to add the vulnerable plugin)"
+
+scenario-wordpress-down:  ## Tear down the Docker WordPress
+	cd scenarios/wordpress && docker compose down -v
+
+scenario-wordpress-vm:  ## Vulnerable WordPress on a Linux host in a 'web' inventory group (INV=...)
+	cd ansible && ansible-playbook -i inventory/$(INV) playbooks/wordpress-vuln.yml
 
 # ---------- Quality gates ----------
 validate:  ## terraform fmt/validate + ansible syntax check

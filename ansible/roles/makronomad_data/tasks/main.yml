@@ -1,0 +1,50 @@
+---
+# =============================================================================
+#  Role: makronomad_data
+#  Scenario layer for the MakroNomad engagement. Plants, on a domain workstation,
+#  the artifacts behind findings F-001/F-003/F-006:
+#    - cached "client guest data" (synthetic)
+#    - plaintext cloud credentials on disk (synthetic)
+#    - an optional loosely-shared folder (reframes the "file server")
+#  Everything is idempotent and uses SYNTHETIC data only. Base lab is untouched.
+# =============================================================================
+
+- name: Create the client-data directory
+  ansible.windows.win_file:
+    path: "{{ mn_client_data_dir }}"
+    state: directory
+
+- name: Seed synthetic hotel guest records (cached client data)
+  ansible.windows.win_copy:
+    dest: "{{ mn_client_data_dir }}\\{{ mn_guest_csv_name }}"
+    content: "{{ mn_guest_csv_rows }}"
+
+- name: Plant plaintext cloud credentials on disk (lost-laptop finding F-003)
+  ansible.windows.win_copy:
+    dest: "{{ mn_creds_file }}"
+    content: "{{ mn_creds_body }}"
+
+- name: Expose the client data over an over-permissive SMB share (file-server reframe)
+  when: mn_create_share | bool
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $name = '{{ mn_share_name }}'
+      $path = '{{ mn_client_data_dir }}'
+      $existing = Get-SmbShare -Name $name -ErrorAction SilentlyContinue
+      if ($existing -and $existing.Path -eq $path) {
+        $Ansible.Changed = $false
+      } else {
+        if ($existing) { Remove-SmbShare -Name $name -Force }
+        # Deliberately weak: Everyone / Full. This is a lab finding, not a model to copy.
+        New-SmbShare -Name $name -Path $path -FullAccess 'Everyone' | Out-Null
+      }
+
+- name: Scenario summary
+  ansible.builtin.debug:
+    msg:
+      - "MakroNomad scenario applied on {{ inventory_hostname }}:"
+      - "  cached guest data : {{ mn_client_data_dir }}\\{{ mn_guest_csv_name }}"
+      - "  plaintext creds   : {{ mn_creds_file }}  (F-003)"
+      - "  SMB share         : {{ 'ClientFiles (Everyone/Full)' if mn_create_share | bool else 'skipped' }}"
+      - "All data is SYNTHETIC. See engagement/02-findings/ for the write-ups."

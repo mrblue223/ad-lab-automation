@@ -1,0 +1,2 @@
+Curated, redacted screenshots for F-005 go here (safe to commit).
+Raw attack loot stays in the gitignored evidence/ folder — never commit hashes/krbtgt.

@@ -6,3 +6,6 @@ collections:
     version: ">=2.5.0"
   - name: microsoft.ad
     version: ">=1.7.0"
+  # Only needed for the optional WordPress-on-Linux scenario (wordpress_vuln role).
+  - name: community.mysql
+    version: ">=3.0.0"

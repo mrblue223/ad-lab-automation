@@ -1,0 +1,46 @@
+# =============================================================================
+#  Vulnerable WordPress target — MakroNomad corporate site (finding F-005)
+#  Easiest path: runs anywhere Docker runs (your Kali, a cheap cloud VM, WSL).
+#  Pinned to an OLD WordPress + an OLD, known-vulnerable plugin on purpose.
+#
+#    cd scenarios/wordpress && docker compose up -d
+#    # site at http://localhost:8080  (admin/admin — lab only)
+#    # then from Kali:  wpscan --url http://<target>:8080 --enumerate vp,u
+#
+#  Deliberately insecure. Run only on an isolated host you own. Tear down with
+#  `docker compose down -v`.
+# =============================================================================
+services:
+  db:
+    image: mariadb:10.6
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+      MARIADB_ROOT_PASSWORD: rootpw
+    volumes:
+      - db_data:/var/lib/mysql
+
+  wordpress:
+    # Old core on purpose (more known issues to demonstrate). Bump/lower as needed.
+    image: wordpress:5.7-php7.4-apache
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      # Drop a known-vulnerable plugin zip here and activate it in wp-admin,
+      # or install one with wp-cli (see README.md in this folder).
+      - ./plugins:/var/www/html/wp-content/plugins-staging
+
+volumes:
+  db_data:
+  wp_data:

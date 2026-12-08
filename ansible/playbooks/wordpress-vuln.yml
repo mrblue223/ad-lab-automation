@@ -1,0 +1,18 @@
+---
+# =============================================================================
+#  Playbook: wordpress-vuln.yml  (Linux target — finding F-005)
+#  Installs an intentionally outdated WordPress on a Debian/Ubuntu host you
+#  provide (a small cloud VM, a local VM, or WSL). Point an inventory at it with
+#  a `web` group, then:
+#     ansible-playbook -i inventory/<your-inv> playbooks/wordpress-vuln.yml
+#  or: make scenario-wordpress-vm INV=<your-inv>
+#
+#  Prefer no VM? Use the Docker path instead: scenarios/wordpress/ .
+# =============================================================================
+
+- name: "MakroNomad corporate WordPress (deliberately vulnerable)"
+  hosts: web
+  become: true
+  gather_facts: true
+  roles:
+    - wordpress_vuln

@@ -1,0 +1,95 @@
+---
+# =============================================================================
+#  Role: wordpress_vuln  (Debian/Ubuntu target)
+#  Installs an intentionally outdated WordPress for finding F-005. You choose and
+#  activate the specific vulnerable plugin afterwards (map it to a real CVE).
+#  Deliberately insecure — isolated lab hosts only.
+# =============================================================================
+
+- name: Install LAMP stack + wp-cli deps
+  ansible.builtin.apt:
+    name:
+      - apache2
+      - mariadb-server
+      - python3-pymysql
+      - php
+      - php-mysql
+      - php-gd
+      - php-curl
+      - php-xml
+      - libapache2-mod-php
+      - curl
+      - unzip
+    state: present
+    update_cache: true
+
+- name: Ensure services are running
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - apache2
+    - mariadb
+
+- name: Create WordPress database
+  community.mysql.mysql_db:
+    name: "{{ wp_db_name }}"
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+
+- name: Create WordPress DB user
+  community.mysql.mysql_user:
+    name: "{{ wp_db_user }}"
+    password: "{{ wp_db_password }}"
+    priv: "{{ wp_db_name }}.*:ALL"
+    host: localhost
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+
+- name: Install wp-cli
+  ansible.builtin.get_url:
+    url: https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+    dest: /usr/local/bin/wp
+    mode: "0755"
+
+- name: Download a pinned (old) WordPress core
+  ansible.builtin.command:
+    cmd: "wp core download --version={{ wp_version }} --path={{ wp_root }} --allow-root --force"
+  args:
+    creates: "{{ wp_root }}/wp-load.php"
+
+- name: Create wp-config
+  ansible.builtin.command:
+    cmd: >
+      wp config create --path={{ wp_root }}
+      --dbname={{ wp_db_name }} --dbuser={{ wp_db_user }} --dbpass={{ wp_db_password }}
+      --dbhost=localhost --allow-root --skip-check
+  args:
+    creates: "{{ wp_root }}/wp-config.php"
+
+- name: Install the site
+  ansible.builtin.command:
+    cmd: >
+      wp core install --path={{ wp_root }} --url={{ wp_site_url }}
+      --title='MakroNomad Digital' --admin_user={{ wp_admin_user }}
+      --admin_password={{ wp_admin_password }} --admin_email={{ wp_admin_email }}
+      --skip-email --allow-root
+  register: wp_install
+  changed_when: "'WordPress installed successfully' in wp_install.stdout"
+  failed_when: wp_install.rc != 0 and 'already installed' not in wp_install.stdout
+
+- name: Fix ownership
+  ansible.builtin.file:
+    path: "{{ wp_root }}"
+    owner: www-data
+    group: www-data
+    recurse: true
+
+- name: Next step reminder
+  ansible.builtin.debug:
+    msg:
+      - "WordPress {{ wp_version }} installed at {{ wp_site_url }} (admin/{{ wp_admin_password }})."
+      - "Now install a KNOWN-VULNERABLE plugin+version and activate it, e.g.:"
+      - "  wp plugin install <plugin> --version=<ver> --activate --path={{ wp_root }} --allow-root"
+      - "Then attack with wpscan and cite the CVE in engagement/02-findings/F-005."

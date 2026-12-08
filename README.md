@@ -12,6 +12,20 @@ attacks run against.
 
 ---
 
+## Two ways to use this repo
+
+1. **A vulnerable AD lab** — one command builds `MARVEL.local` locally or in Azure, attack-ready
+   out of the box. Start at [Quick start](#quick-start).
+2. **A full security engagement** — an optional scenario layer turns the lab into a client-style
+   consulting deliverable for a fictional agency (*MakroNomad Digital*): a penetration test written
+   up as a risk assessment plan, a prioritized **risk register**, and an **executive report**, with
+   every risk backed by a real exploit here. Start at [`engagement/`](engagement/) or the
+   [MakroNomad section](#makronomad-engagement-optional-scenario-layer) below.
+
+The engagement pieces are **pick-and-choose** and never alter the base lab.
+
+---
+
 ## What it builds
 
 | Host | Role | OS | IP |

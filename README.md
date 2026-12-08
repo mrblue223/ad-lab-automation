@@ -130,7 +130,38 @@ scripts/azure-myip.sh         # make azure-myip (public-mode fallback)
 documentation/                # setup, runbook, troubleshooting, security model,
                               #   vulnerabilities.md + walkthroughs/ (the attack docs)
 Makefile                      # one-command entrypoints (make help)
+engagement/                   # MakroNomad consulting deliverable (plan, findings, register, exec report)
+scenarios/wordpress/          # optional vulnerable WordPress target (Docker or VM)
+ansible/playbooks/            # optional, pick-and-choose scenario playbooks
 ```
+
+---
+
+## MakroNomad engagement (optional scenario layer)
+
+On top of the base lab, this repo includes a full **client-style security engagement** that
+turns the lab into a portfolio piece: a penetration test of a fictional agency, written up as a
+risk assessment plan, a prioritized **risk register**, and an **executive report** — with every
+risk score backed by a real exploit in this lab. See [`engagement/`](engagement/).
+
+The scenario pieces are **pick-and-choose**. Deploy the base domain first, then layer only what
+you want:
+
+```bash
+make azure                      # (or make up-local) — base MARVEL.local domain
+make scenario-makronomad INV=azure_generated.yml   # client-data + lost-laptop findings on the workstations
+make scenario-wordpress         # vulnerable WordPress on THIS host via Docker (port 8080)
+# or: make scenario-wordpress-vm INV=<web-inventory>   # WordPress on a Linux VM you provide
+```
+
+| Scenario | Backs finding | Deploys |
+|---|---|---|
+| `scenario-makronomad` | F-003 / F-006 (+ F-001 chain) | synthetic guest data, plaintext cloud creds, loose share on existing workstations |
+| `scenario-wordpress` / `-vm` | F-005 | deliberately outdated WordPress + a vulnerable plugin you pick |
+| base lab (`site.yml`) | F-002 / F-004 | the AD compromise chain (Kerberoast → DCSync → DA) |
+
+Cloud storage exposure (F-001) is reproduced in your own AWS/Azure account — see
+[`engagement/02-findings/F-001-cloud-storage-exposure.md`](engagement/02-findings/F-001-cloud-storage-exposure.md).
 
 ---
 

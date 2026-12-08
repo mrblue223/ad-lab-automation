@@ -1,0 +1,33 @@
+---
+# =============================================================================
+#  Role defaults: makronomad_data
+#  Scenario-only values for the MakroNomad engagement. All SYNTHETIC — these are
+#  fake records and fake credentials for a lab finding. Override at run time with
+#  -e if you want different values. Not loaded unless this role runs.
+# =============================================================================
+
+# Where "client guest data" is cached on the workstation (F-001/F-003 chain).
+mn_client_data_dir: 'C:\ClientData'
+
+# Synthetic hotel guest records (no real PII).
+mn_guest_csv_name: "hotel_guests.csv"
+mn_guest_csv_rows: |
+  guest_name,email,checkin,checkout,hotel
+  Alice Tremblay,alice.tremblay@example.invalid,2026-12-20,2026-12-23,Hotel Boreal
+  Marc Lavoie,marc.lavoie@example.invalid,2026-12-21,2026-12-24,Hotel Boreal
+  Priya Nair,priya.nair@example.invalid,2027-01-02,2027-01-05,Auberge du Lac
+
+# Plaintext cloud credentials left on disk (F-003). SYNTHETIC — not a real key.
+# Dropped on the Public Desktop so it is obvious in the "lost laptop" demo.
+mn_creds_file: 'C:\Users\Public\Desktop\aws_credentials.txt'
+mn_creds_body: |
+  # MakroNomad AWS - synthetic lab credentials (NOT REAL)
+  [default]
+  aws_access_key_id = AKIAEXAMPLELABKEY000
+  aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/EXAMPLELABKEYSYNTH
+  region = ca-central-1
+  # bucket: makronomad-guest-data  (see finding F-001)
+
+# Optional loose SMB share over the client data (reframes the "file server").
+mn_create_share: true
+mn_share_name: "ClientFiles"

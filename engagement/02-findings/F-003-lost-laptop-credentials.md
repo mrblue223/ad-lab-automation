@@ -7,6 +7,7 @@
 | **Affected asset** | Staff laptop: cached client files and stored cloud (AWS) credentials |
 | **Threat type** | Accidental (loss/theft) with adversarial follow-on |
 | **Status** | Confirmed in lab (`makronomad-internal` scenario plants the artifacts) |
+| **MITRE ATT&CK** | T1552.001 Credentials in Files · T1078 Valid Accounts |
 
 ## Summary
 

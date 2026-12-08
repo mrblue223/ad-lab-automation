@@ -7,6 +7,7 @@
 | **Affected asset** | Client files, guest lists, and credentials handled off-site |
 | **Threat type** | Accidental (well-meaning insider) |
 | **Status** | Policy / configuration finding (demonstrated, not exploited) |
+| **MITRE ATT&CK** | T1567 Exfiltration Over Web Service · T1530 Data from Cloud Storage |
 
 ## Summary
 

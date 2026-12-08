@@ -7,6 +7,7 @@
 | **Affected asset** | Corporate public-facing WordPress website and the brand it carries |
 | **Threat type** | Adversarial (automated, opportunistic) |
 | **Status** | Confirmed in lab (`wordpress-vuln` scenario) |
+| **MITRE ATT&CK** | T1190 Exploit Public-Facing Application · T1505.003 Web Shell |
 
 ## Summary
 

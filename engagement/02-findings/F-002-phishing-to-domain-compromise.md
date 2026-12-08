@@ -7,6 +7,7 @@
 | **Affected asset** | `MARVEL.local` domain: Domain Controller, file server, all domain-joined workstations and the data on them |
 | **Threat type** | Adversarial (financially motivated: ransomware / extortion) |
 | **Status** | Confirmed by exploitation in lab |
+| **MITRE ATT&CK** | T1566 Phishing · T1557 LLMNR/NBT-NS Poisoning · T1558.003 Kerberoasting · T1003.006 DCSync · T1562.001 Impair Defenses · T1486 Data Encrypted for Impact |
 
 ## Summary
 

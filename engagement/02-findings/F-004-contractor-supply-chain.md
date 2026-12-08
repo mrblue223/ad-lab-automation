@@ -7,6 +7,7 @@
 | **Affected asset** | Client websites and any system reachable by third-party contractors; modeled by `SQL_Service` |
 | **Threat type** | Adversarial (compromised contractor credential / supply chain) |
 | **Status** | Confirmed by exploitation in lab |
+| **MITRE ATT&CK** | T1558.003 Kerberoasting · T1078.002 Domain Accounts · T1195 Supply Chain Compromise |
 
 ## Summary
 

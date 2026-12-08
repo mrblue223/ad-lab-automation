@@ -7,6 +7,7 @@
 | **Affected asset** | Hotel guest data (names, contact details, stay dates) in cloud object storage |
 | **Threat type** | Adversarial (opportunistic data theft) |
 | **Status** | Confirmed in lab (cloud scenario) |
+| **MITRE ATT&CK** | T1530 Data from Cloud Storage · T1552 Unsecured Credentials |
 
 ## Summary
 

@@ -40,23 +40,36 @@ too much access.
 
 ---
 
-## Contents
+## Contents — read it like a report
 
-| # | Document | What it is |
-|---|---|---|
-| 01 | [Risk Assessment Plan](01-risk-assessment-plan.md) | Scope, rules of engagement, methodology (NIST SP 800-30) |
-| 02 | [Findings](02-findings/) | Six technical findings, each with evidence + remediation |
-| 03 | [Risk Register](03-risk-register.md) | The six risks, scored and ranked, cross-linked to findings |
-| 04 | [Executive Report](04-executive-report.md) | Business impact, prioritized roadmap, indicative costs |
+A real engagement is read top-down: the executive gets the outcome, the technical reader follows
+the intrusion, the owner gets a plan. Follow that order:
+
+| # | Document | Audience | What it is |
+|---|---|---|---|
+| 00 | [Executive Report](04-executive-report.md) | Leadership | The outcome: what we found, what it costs, what to do first |
+| 01 | [Risk Assessment Plan](01-risk-assessment-plan.md) | All | Scope, rules of engagement, methodology (NIST SP 800-30) |
+| 02 | [**Attack Chain**](02-findings/00-attack-chain.md) | Technical | The single intrusion that chains all six findings, with kill-chain diagram + MITRE ATT&CK |
+| 03 | [Findings](02-findings/) | Technical | The six findings in detail, each with evidence, ATT&CK, remediation |
+| 04 | [Risk Register](03-risk-register.md) | All | The six risks scored and ranked, cross-linked to findings |
+
+**One-line summary of the result:** a single attacker can go from the public WordPress site (or one
+phishing email) to **full domain compromise and theft of hotel guest data** — two Critical, two
+High, two Moderate risks, all chained, all fixable by breaking the path early.
 
 ## How to reproduce the whole thing
 
 1. Deploy the base domain: `make azure` (or `make up-local`) — see the main [README](../README.md).
-2. Layer the scenario pieces you want:
-   - `make scenario-makronomad` — reframes the domain as MakroNomad + plants the laptop/data findings
-   - `make scenario-wordpress` — stands up the vulnerable WordPress site
-3. Run the attacks in [`../documentation/walkthroughs/`](../documentation/walkthroughs/) and the
-   companion [ad-pentest-lab](https://github.com/mrblue223/ad-pentest-lab) write-ups.
+2. **Stand up the whole estate in one command:**
+   ```bash
+   make engagement-up INV=azure_generated.yml    # domain + client-data + WordPress, chained
+   ```
+   or layer pieces individually (`make scenario-makronomad`, `make scenario-wordpress`).
+3. Run the intrusion **in order** following [`02-findings/00-attack-chain.md`](02-findings/00-attack-chain.md):
+   web/phish → first creds → Kerberoast the contractor account → Domain Admin → ransomware, then the
+   laptop creds → cloud bucket → guest-data exfil. Step-by-step attacks are in
+   [`../documentation/walkthroughs/`](../documentation/walkthroughs/) and the companion
+   [ad-pentest-lab](https://github.com/mrblue223/ad-pentest-lab) write-ups.
 4. Capture evidence as you go:
    - **Raw loot** (hashes, tickets, secretsdump) stays in the gitignored `evidence/` folder — it is
      deliberately never committed (see the repo's `.gitignore` and security model).

@@ -163,10 +163,17 @@ you want:
 
 ```bash
 make azure                      # (or make up-local) — base MARVEL.local domain
+make engagement-up INV=azure_generated.yml   # the WHOLE estate, chained: domain + client-data + WordPress
+# or layer pieces individually:
 make scenario-makronomad INV=azure_generated.yml   # client-data + lost-laptop findings on the workstations
 make scenario-wordpress         # vulnerable WordPress on THIS host via Docker (port 8080)
-# or: make scenario-wordpress-vm INV=<web-inventory>   # WordPress on a Linux VM you provide
 ```
+
+The findings are not six separate issues — they form **one intrusion**: public WordPress (or a
+phishing email) → first domain creds → Kerberoast the over-privileged contractor account → Domain
+Admin → ransomware, then plaintext cloud creds on a workstation → a misconfigured bucket →
+hotel-guest-data theft. The full narrative, with a kill-chain diagram and MITRE ATT&CK mapping, is
+[`engagement/02-findings/00-attack-chain.md`](engagement/02-findings/00-attack-chain.md).
 
 | Scenario | Backs finding | Deploys |
 |---|---|---|

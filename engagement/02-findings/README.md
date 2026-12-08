@@ -4,6 +4,10 @@ Six findings, each proven by a real exploit in the lab and mapped to a row in th
 [risk register](../03-risk-register.md). Severity uses the engagement bands
 (Critical 20-25 · High 13-19 · Moderate 5-12 · Low 1-4).
 
+**Read the [Attack Chain](00-attack-chain.md) first** — it shows how these six findings link into a
+single intrusion (public web / phishing → Domain Admin → cloud guest-data theft), with a kill-chain
+diagram and MITRE ATT&CK mapping. The findings below are the individual steps of that path.
+
 | ID | Finding | Risk | L×I | Score |
 |---|---|---|---|---|
 | [F-001](F-001-cloud-storage-exposure.md) | Public cloud storage exposes hotel guest data | 001 | 4×5 | **20 Critical** |

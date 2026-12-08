@@ -1,7 +1,7 @@
 # =============================================================================
 #  AD Lab — one-command deploy. `make help` to see targets.
 # =============================================================================
-.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check lint validate scenario-makronomad scenario-wordpress scenario-wordpress-down scenario-wordpress-vm
+.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check lint validate scenario-makronomad scenario-wordpress scenario-wordpress-down scenario-wordpress-vm engagement-up engagement-down
 
 RG ?= rg-adlab-marvel
 
@@ -65,6 +65,23 @@ scenario-wordpress-down:  ## Tear down the Docker WordPress
 
 scenario-wordpress-vm:  ## Vulnerable WordPress on a Linux host in a 'web' inventory group (INV=...)
 	cd ansible && ansible-playbook -i inventory/$(INV) playbooks/wordpress-vuln.yml
+
+# ---------- The whole engagement, chained ----------
+engagement-up:  ## Stand up the FULL MakroNomad estate: domain + client-data + WordPress (INV=...)
+	@echo "==> [1/3] Configuring the MARVEL.local domain (base lab)"
+	$(MAKE) configure INV=$(INV)
+	@echo "==> [2/3] Layering MakroNomad client-data / lost-laptop findings"
+	$(MAKE) scenario-makronomad INV=$(INV)
+	@echo "==> [3/3] Standing up the vulnerable corporate WordPress (Docker)"
+	$(MAKE) scenario-wordpress
+	@echo ""
+	@echo "MakroNomad estate is up. Follow the intrusion end-to-end:"
+	@echo "  engagement/02-findings/00-attack-chain.md"
+	@echo "Cloud leg (F-001) runs in your own AWS/Azure account — see that finding."
+
+engagement-down:  ## Tear down the engagement add-ons (WordPress). AD: use azure-down / destroy-local.
+	-$(MAKE) scenario-wordpress-down
+	@echo "WordPress torn down. Destroy the domain with 'make azure-down' or 'make destroy-local'."
 
 # ---------- Quality gates ----------
 validate:  ## terraform fmt/validate + ansible syntax check

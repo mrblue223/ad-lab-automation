@@ -1,5 +1,19 @@
 # MakroNomad Digital — Cybersecurity Risk Assessment Engagement
 
+> ## ⚠️ This is entirely fictional
+> **MakroNomad Digital is a made-up company invented for a cybersecurity training exercise.** It is
+> not a real business, and it is **not affiliated with, and should not be confused with, any real
+> organization of a similar name** (for example, the unrelated real "Makro" brand or "Makro
+> Agency"). Everything here is fictional or synthetic:
+> - the company, its staff, clients, and "hotel guest data" (all fake records — no real personal data)
+> - every credential, API key, and password (deliberately weak lab values — never reused anywhere real)
+> - the findings, scores, and incident narrative (produced against a self-owned, isolated lab)
+>
+> No real system, person, client, or third party was tested. This repository is an educational
+> portfolio project only.
+
+---
+
 A full, client-style security engagement built on top of this lab. It takes the
 deliberately-vulnerable environment this repo deploys, runs a real penetration test
 against it, and turns the technical findings into the business deliverables a consultant

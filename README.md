@@ -9,6 +9,11 @@ attacks run against.
 
 > ⚠️ Deliberately insecure by design (weak passwords, no SMB signing, Defender/firewall off,
 > creds in a Description field). Deploy only in an isolated environment you own.
+>
+> ⚠️ **Everything here is fictional/synthetic.** The example client in the [engagement](engagement/)
+> ("MakroNomad Digital"), its data, and all credentials are made up for training — not a real
+> company, not real data, unaffiliated with any similarly-named real business. No real system or
+> person was tested.
 
 ---
 

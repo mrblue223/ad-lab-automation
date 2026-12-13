@@ -17,7 +17,7 @@ attacks run against.
 
 ---
 
-## Two ways to use this repo
+## Three ways to use this repo
 
 1. **A vulnerable AD lab** — one command builds `MARVEL.local` locally or in Azure, attack-ready
    out of the box. Start at [Quick start](#quick-start).
@@ -26,6 +26,10 @@ attacks run against.
    up as a risk assessment plan, a prioritized **risk register**, and an **executive report**, with
    every risk backed by a real exploit here. Start at [`engagement/`](engagement/) or the
    [MakroNomad section](#makronomad-engagement-optional-scenario-layer) below.
+3. **IT operations, remediation and monitoring (🚧 IN PROGRESS)** — MakroNomad hires us as its IT
+   admin after the pentest: day-to-day IT (onboarding/offboarding, department shares, GPO, a Jira
+   help desk), remediation of every finding, and **Wazuh** monitoring that proves the fixes work.
+   See the [roadmap](#roadmap--it-operations-and-monitoring--in-progress) below.
 
 The engagement pieces are **pick-and-choose** and never alter the base lab.
 
@@ -152,6 +156,8 @@ Makefile                      # one-command entrypoints (make help)
 engagement/                   # MakroNomad consulting deliverable (plan, findings, register, exec report)
 scenarios/wordpress/          # optional vulnerable WordPress target (Docker or VM)
 ansible/playbooks/            # optional, pick-and-choose scenario playbooks
+itops/                        # 🚧 planned: IT ops runbooks, KB, Jira, remediation status (#6)
+wazuh/                        # 🚧 planned: custom Wazuh rules + agent config (#7)
 ```
 
 ---
@@ -188,6 +194,50 @@ hotel-guest-data theft. The full narrative, with a kill-chain diagram and MITRE 
 
 Cloud storage exposure (F-001) is reproduced in your own AWS/Azure account — see
 [`engagement/02-findings/F-001-cloud-storage-exposure.md`](engagement/02-findings/F-001-cloud-storage-exposure.md).
+
+---
+
+## Roadmap — IT operations and monitoring (🚧 IN PROGRESS)
+
+> 🚧 **Work in progress.** Nothing below is merged yet. It is planned and tracked in
+> [#6 — IT ops layer](https://github.com/mrblue223/ad-lab-automation/issues/6) and
+> [#7 — Wazuh SIEM](https://github.com/mrblue223/ad-lab-automation/issues/7). Like the engagement,
+> every piece will be an **optional layer**: the base lab stays vulnerable and PNPT-ready.
+
+The engagement becomes a three-chapter story — **assess → remediate → verify**:
+
+1. **Assess (done):** the pentest and business deliverables in [`engagement/`](engagement/).
+2. **Remediate and operate (🚧):** MakroNomad hires us as its IT admin. We run day-to-day IT and
+   fix every finding.
+3. **Verify (🚧):** Wazuh shows the attacks being detected, then failing once the domain is hardened.
+
+| Planned piece | What it does | Fixes / proves | Status |
+|---|---|---|---|
+| `make scenario-itops` | Department OUs and groups, ~15 synthetic MakroNomad staff, onboarding/offboarding PowerShell, expiring contractor accounts, least-privilege department shares, GPO drive mappings | F-004, F-006 | 🚧 In progress |
+| `make scenario-hardened` | De-privileged AES-only service account, SMB signing, LLMNR off, Defender and firewall on, LAPS, BitLocker, tested backup and restore | F-002, F-003, F-004, F-006 | 🚧 In progress |
+| Jira Service Management help desk | Cloud help desk (free plan): customer portal, realistic tickets worked against the lab's real users and hosts, SLA, automation | Day-to-day IT | 🚧 In progress |
+| `make scenario-wazuh` | Wazuh agents on all 3 hosts reporting to a self-hosted Wazuh server over the tailnet (only ports 1514/1515 allowed) | Monitoring | 🚧 In progress |
+| Wazuh detections | Inventory, AD change audit trail, file integrity monitoring, CIS/SCA scores before and after, custom rules for Kerberoasting, DCSync, pass-the-hash and password spraying (MITRE ATT&CK mapped) | Before/after evidence | 🚧 In progress |
+| `itops/` docs | Runbooks, knowledge-base articles, and a remediation status table linking each finding to its fix and evidence | All findings | 🚧 In progress |
+
+**Planned architecture**
+
+```
+ Azure lab (10.0.2.0/24)                          Home
+ ┌────────────────────────────────┐               ┌───────────────────────┐
+ │ HYDRA-DC   AD + file shares    │── Wazuh ─────▶│ Wazuh server (SIEM)   │
+ │ THEPUNISHER / SPIDERMAN        │   agents      └───────────────────────┘
+ └────────────────────────────────┘   (tailnet only, 1514/1515)
+               ▲
+               │ RDP / WinRM / attacks over the tailnet
+ Kali ─────────┘   + Terraform / Ansible
+
+ Jira Service Management (Atlassian Cloud): help desk tickets, worked against the lab above
+```
+
+> The 4-vCPU quota leaves no room for a dedicated file server, so department shares live on
+> HYDRA-DC (MakroNomad's "file server" in the engagement). Findings F-001 (cloud storage) and
+> F-005 (WordPress) sit outside the AD lab and will get remediation runbooks.
 
 ---
 

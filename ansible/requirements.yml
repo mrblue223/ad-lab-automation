@@ -6,6 +6,10 @@ collections:
     version: ">=2.5.0"
   - name: microsoft.ad
     version: ">=1.7.0"
-  # Only needed for the optional WordPress-on-Linux scenario (wordpress_vuln role).
+  # Needed for the optional WordPress-on-Linux scenario (wordpress_vuln role)
+  # and the GLPI server (glpi_server role).
   - name: community.mysql
     version: ">=3.0.0"
+  # GLPI server: apache2_module.
+  - name: community.general
+    version: ">=8.0.0"

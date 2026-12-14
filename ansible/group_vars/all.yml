@@ -18,11 +18,13 @@ dsrm_password: "DSRMp@ssw0rd!2026"
 dc_hostname: "HYDRA-DC"
 dc_ip: "10.0.2.10"
 
+# THEPUNISHER is the domain-joined Windows workstation. SPIDERMAN was
+# decommissioned as a workstation and rebuilt as a Linux GLPI server (IT-ops
+# layer) at 10.0.2.12 — it is NOT domain-joined and is configured by the
+# separate 'scenario-glpi' playbook, not site.yml.
 workstations:
   - name: "THEPUNISHER"
     ip: "10.0.2.11"
-  - name: "SPIDERMAN"
-    ip: "10.0.2.12"
 
 subnet_cidr: "10.0.2.0/24"
 subnet_mask: "255.255.255.0"

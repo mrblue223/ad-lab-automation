@@ -1,0 +1,149 @@
+---
+# =============================================================================
+#  Role: glpi_server
+#  Ubuntu 24.04 + LAMP + GLPI, installed headless via GLPI's console so the
+#  web UI is immediately usable. Every task is idempotent.
+# =============================================================================
+
+- name: Install LAMP stack, PHP extensions and helpers
+  become: true
+  ansible.builtin.apt:
+    name: "{{ ['apache2', 'mariadb-server', 'unzip', 'python3-pymysql'] + glpi_php_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure MariaDB and Apache are running and enabled
+  become: true
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - mariadb
+    - apache2
+
+# ---- Database -------------------------------------------------------------
+# Fresh Ubuntu MariaDB authenticates root via the unix_socket plugin, so no
+# DB root password is needed when we run as root over the local socket.
+- name: Create the GLPI database
+  become: true
+  community.mysql.mysql_db:
+    name: "{{ glpi_db_name }}"
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Create the GLPI database user
+  become: true
+  community.mysql.mysql_user:
+    name: "{{ glpi_db_user }}"
+    password: "{{ glpi_db_password }}"
+    host: localhost
+    priv:
+      "{{ glpi_db_name }}.*": "ALL"
+      "mysql.time_zone_name": "SELECT" # GLPI uses MySQL's timezone tables
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Load MySQL time-zone tables (GLPI timezone support; harmless if present)
+  become: true
+  ansible.builtin.shell:
+    cmd: >
+      set -o pipefail;
+      mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql mysql
+  args:
+    executable: /bin/bash
+  register: glpi_tzload
+  changed_when: false
+  failed_when: false
+
+# ---- GLPI application files ------------------------------------------------
+- name: Download the GLPI {{ glpi_version }} release tarball
+  become: true
+  ansible.builtin.get_url:
+    url: "https://github.com/glpi-project/glpi/releases/download/{{ glpi_version }}/glpi-{{ glpi_version }}.tgz"
+    dest: "/tmp/glpi-{{ glpi_version }}.tgz"
+    mode: "0644"
+
+- name: Unpack GLPI into the web root
+  become: true
+  ansible.builtin.unarchive:
+    src: "/tmp/glpi-{{ glpi_version }}.tgz"
+    dest: "/var/www/html/"
+    remote_src: true
+    creates: "{{ glpi_webroot }}/public/index.php"
+
+- name: Own the GLPI tree as www-data
+  become: true
+  ansible.builtin.file:
+    path: "{{ glpi_webroot }}"
+    owner: www-data
+    group: www-data
+    recurse: true
+
+# ---- Apache vhost (GLPI 10 serves from the /public subdirectory) ----------
+- name: Deploy the GLPI Apache vhost
+  become: true
+  ansible.builtin.template:
+    src: glpi.conf.j2
+    dest: /etc/apache2/sites-available/glpi.conf
+    mode: "0644"
+  notify: Reload Apache
+
+- name: Enable mod_rewrite
+  become: true
+  community.general.apache2_module:
+    name: rewrite
+    state: present
+  notify: Reload Apache
+
+- name: Enable the GLPI site
+  become: true
+  ansible.builtin.command: a2ensite glpi.conf
+  args:
+    creates: /etc/apache2/sites-enabled/glpi.conf
+  notify: Reload Apache
+
+- name: Disable the default Apache site
+  become: true
+  ansible.builtin.command: a2dissite 000-default.conf
+  args:
+    removes: /etc/apache2/sites-enabled/000-default.conf
+  notify: Reload Apache
+
+- name: Apply pending Apache changes now (needed before the DB install)
+  become: true
+  ansible.builtin.meta: flush_handlers
+
+# ---- Headless GLPI install -------------------------------------------------
+# config/config_db.php only exists once GLPI is installed, so it is our
+# idempotency guard: the installer runs once, never again.
+- name: Run the GLPI console installer
+  become: true
+  become_user: www-data
+  ansible.builtin.command:
+    cmd: >
+      php bin/console db:install
+      --db-host=localhost
+      --db-name={{ glpi_db_name }}
+      --db-user={{ glpi_db_user }}
+      --db-password={{ glpi_db_password }}
+      --default-language={{ glpi_default_language }}
+      --no-interaction
+      --reconfigure
+    chdir: "{{ glpi_webroot }}"
+    creates: "{{ glpi_webroot }}/config/config_db.php"
+
+# ---- Post-install hardening (GLPI's own security checklist) ----------------
+- name: Remove the web installer (GLPI flags it as a risk once installed)
+  become: true
+  ansible.builtin.file:
+    path: "{{ glpi_webroot }}/install/install.php"
+    state: absent
+
+- name: Show how to reach GLPI
+  ansible.builtin.debug:
+    msg:
+      - "GLPI is up at:  http://{{ ansible_host | default(inventory_hostname) }}/"
+      - "First login:    glpi / glpi   (CHANGE IT immediately — UI will nag you)"
+      - "Other seeded accounts: tech/tech, normal/normal, post-only/postonly"

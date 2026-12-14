@@ -1,0 +1,16 @@
+# Managed by Ansible (glpi_server role). GLPI 10 serves from the /public dir.
+<VirtualHost *:80>
+    ServerName {{ glpi_name | default(inventory_hostname) }}
+    DocumentRoot {{ glpi_webroot }}/public
+
+    <Directory {{ glpi_webroot }}/public>
+        Require all granted
+        RewriteEngine On
+        # Route every request that is not a real file through index.php
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteRule ^(.*)$ index.php [QSA,L]
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/glpi_error.log
+    CustomLog ${APACHE_LOG_DIR}/glpi_access.log combined
+</VirtualHost>

@@ -61,7 +61,7 @@ resource "local_file" "ansible_inventory" {
               ansible_ssh_common_args      = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
               ansible_python_interpreter   = "/usr/bin/python3"
               # Blank out the WinRM-only vars inherited from all.vars.
-              ansible_port    = 22
+              ansible_port            = 22
               ansible_winrm_scheme    = null
               ansible_winrm_transport = null
             }

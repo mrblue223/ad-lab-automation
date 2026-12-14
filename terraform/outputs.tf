@@ -41,6 +41,11 @@ output "inventory_path" {
   value       = abspath(local_file.ansible_inventory.filename)
 }
 
+output "glpi_servers" {
+  description = "GLPI server(s): name => private IP. Reach the web UI over the tailnet at http://<ip> once 'make scenario-glpi' has run."
+  value       = var.glpi_servers
+}
+
 output "bootstrap_status" {
   description = "Per-VM bootstrap result (managed Run Command): exit code + state"
   value = {

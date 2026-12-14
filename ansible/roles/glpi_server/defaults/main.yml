@@ -1,0 +1,42 @@
+---
+# =============================================================================
+#  Role: glpi_server (defaults)
+#  Installs GLPI (IT service desk + asset inventory) on Ubuntu with a LAMP
+#  stack and runs GLPI's CLI installer so the web UI is ready to log into.
+#
+#  Lab-only values. The DB password is not a real-world secret; this is a
+#  deliberately simple lab, same as the domain passwords in group_vars/all.yml.
+# =============================================================================
+
+# Pin a version for reproducibility. Bump as new GLPI 10.x releases land.
+glpi_version: "10.0.18"
+glpi_webroot: "/var/www/html/glpi"
+
+# Database
+glpi_db_name: "glpi"
+glpi_db_user: "glpi"
+glpi_db_password: "GlpiLab#2026"
+
+# GLPI install-wizard answers
+glpi_default_language: "en_GB"
+glpi_timezone: "America/Toronto"
+
+# PHP stack (Ubuntu 24.04 meta-packages resolve to php 8.3)
+glpi_php_packages:
+  - php
+  - libapache2-mod-php
+  - php-cli
+  - php-mysql
+  - php-xml
+  - php-ldap
+  - php-curl
+  - php-gd
+  - php-intl
+  - php-mbstring
+  - php-zip
+  - php-bz2
+  - php-apcu
+
+# After install, GLPI's default super-admin is  glpi / glpi  — CHANGE IT on
+# first login (the UI nags you to). Other seeded accounts: tech/tech,
+# normal/normal, post-only/postonly.

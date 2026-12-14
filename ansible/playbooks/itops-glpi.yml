@@ -1,0 +1,17 @@
+---
+# =============================================================================
+#  itops-glpi.yml — IT-ops layer: stand up the GLPI service desk + inventory
+#  on the Linux SPIDERMAN VM.
+#
+#  Optional, pick-and-choose (like the MakroNomad scenarios): deploy the base
+#  lab first (make azure), then:
+#      make scenario-glpi INV=azure_generated.yml
+#
+#  Targets the 'glpi' inventory group (SSH), so it never touches the Windows
+#  domain hosts.
+# =============================================================================
+- name: Stand up the GLPI IT service desk
+  hosts: glpi
+  gather_facts: false
+  roles:
+    - glpi_server

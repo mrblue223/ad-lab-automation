@@ -50,13 +50,36 @@ resource "local_file" "ansible_inventory" {
               }
             }
           }
+          # Linux GLPI server(s). SSH, not WinRM — these group vars override the
+          # WinRM settings in all.vars for these hosts only. Reached at their
+          # private IP over the tailnet (via HYDRA-DC), so tailscale mode.
+          glpi = {
+            vars = {
+              ansible_connection           = "ssh"
+              ansible_user                 = var.admin_username
+              ansible_ssh_private_key_file = abspath("${path.module}/../ansible/inventory/glpi_ssh_key")
+              ansible_ssh_common_args      = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+              ansible_python_interpreter   = "/usr/bin/python3"
+              # Blank out the WinRM-only vars inherited from all.vars.
+              ansible_port    = 22
+              ansible_winrm_scheme    = null
+              ansible_winrm_transport = null
+            }
+            hosts = {
+              for name, ip in var.glpi_servers : name => {
+                ansible_host = ip
+                glpi_name    = name
+              }
+            }
+          }
         }
       }
     })
   ])
 
   depends_on = [
-    azurerm_virtual_machine_run_command.bootstrap
+    azurerm_virtual_machine_run_command.bootstrap,
+    azurerm_linux_virtual_machine.glpi,
   ]
 }
 

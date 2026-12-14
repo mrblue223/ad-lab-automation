@@ -28,6 +28,7 @@ override.tf.json
 
 # ---- Generated at deploy time (contain IPs / creds) ------------------------
 ansible/inventory/azure_generated.*
+ansible/inventory/glpi_ssh_key*
 ATTACK_FROM_KALI.txt
 
 # ---- Keys / credentials ----------------------------------------------------

@@ -130,7 +130,39 @@ variable "workstation_ips" {
   type = map(string)
   default = {
     THEPUNISHER = "10.0.2.11"
-    SPIDERMAN   = "10.0.2.12"
+  }
+}
+
+# SPIDERMAN was decommissioned as a Windows workstation and rebuilt as a Linux
+# VM running GLPI (IT service desk + asset inventory) for the IT-ops layer.
+# Private-only, reached over the tailnet via HYDRA-DC (same as every lab host).
+variable "glpi_servers" {
+  description = "Linux GLPI server(s): name => static private IP (must sit in address_space)."
+  type        = map(string)
+  default = {
+    SPIDERMAN = "10.0.2.12"
+  }
+}
+
+variable "glpi_vm_size" {
+  description = "GLPI VM size. null = same as ws_vm_size (1 vCPU, fits the 4-vCPU quota: DC 2 + THEPUNISHER 1 + GLPI 1)."
+  type        = string
+  default     = null
+}
+
+variable "glpi_image" {
+  description = "Marketplace image for the GLPI Linux VM. Gen2 (NVMe + Trusted Launch). List: az vm image list-skus -l <region> -p Canonical -f ubuntu-24_04-lts -o table"
+  type = object({
+    publisher = string
+    offer     = string
+    sku       = string
+    version   = string
+  })
+  default = {
+    publisher = "Canonical"
+    offer     = "ubuntu-24_04-lts"
+    sku       = "server"
+    version   = "latest"
   }
 }
 

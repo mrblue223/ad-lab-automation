@@ -42,9 +42,11 @@
     name: "{{ glpi_db_user }}"
     password: "{{ glpi_db_password }}"
     host: localhost
-    priv:
-      "{{ glpi_db_name }}.*": "ALL"
-      "mysql.time_zone_name": "SELECT" # GLPI uses MySQL's timezone tables
+    # String form, NOT a dict: Ansible does not template dict KEYS, so
+    # "{{ glpi_db_name }}.*" as a key grants on a db literally named
+    # "{{ glpi_db_name }}". The string value is templated correctly.
+    # (mysql.time_zone_name SELECT = GLPI timezone support.)
+    priv: "{{ glpi_db_name }}.*:ALL/mysql.time_zone_name:SELECT"
     state: present
     login_unix_socket: /run/mysqld/mysqld.sock
 

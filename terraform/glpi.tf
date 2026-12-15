@@ -19,8 +19,11 @@ locals {
 }
 
 # ---------- SSH keypair for Ansible -> GLPI ----------
+# Azure provisions Linux VMs with RSA keys only (ed25519 is rejected at the
+# admin_ssh_key stage), so RSA-4096 here.
 resource "tls_private_key" "glpi" {
-  algorithm = "ED25519"
+  algorithm = "RSA"
+  rsa_bits  = 4096
 }
 
 resource "local_file" "glpi_ssh_key" {

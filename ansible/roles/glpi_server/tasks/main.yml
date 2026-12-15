@@ -124,6 +124,9 @@
 - name: Run the GLPI console installer
   become: true
   become_user: www-data
+  # No --reconfigure: that flag makes GLPI DROP/CREATE the database, which needs
+  # privileges the scoped 'glpi' user doesn't have. The DB is pre-created and
+  # empty, so GLPI installs its tables into it (the managed-database pattern).
   ansible.builtin.command:
     cmd: >
       php bin/console db:install
@@ -133,9 +136,10 @@
       --db-password={{ glpi_db_password }}
       --default-language={{ glpi_default_language }}
       --no-interaction
-      --reconfigure
     chdir: "{{ glpi_webroot }}"
     creates: "{{ glpi_webroot }}/config/config_db.php"
+  environment:
+    HOME: /tmp # www-data's home (/var/www) isn't writable for Ansible's tmp
 
 # ---- Post-install hardening (GLPI's own security checklist) ----------------
 - name: Remove the web installer (GLPI flags it as a risk once installed)

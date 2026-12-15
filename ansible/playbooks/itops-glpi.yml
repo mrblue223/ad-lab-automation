@@ -15,3 +15,12 @@
   gather_facts: false
   roles:
     - glpi_server
+
+# ---- Deploy the GLPI Agent on the Windows hosts (asset inventory) -----------
+# Runs after the server is up so the agents have somewhere to report. Targets
+# the Windows domain hosts over WinRM; the Linux GLPI server is excluded.
+- name: Deploy GLPI inventory agents on the Windows hosts
+  hosts: dc:workstations
+  gather_facts: false
+  roles:
+    - glpi_agent

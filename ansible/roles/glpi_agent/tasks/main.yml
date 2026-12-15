@@ -1,0 +1,30 @@
+---
+# =============================================================================
+#  Role: glpi_agent (Windows)
+#  Download + install the GLPI Agent, pointed at the lab's GLPI server, and run
+#  an inventory immediately (RUNNOW=1) so the host shows up in GLPI right away.
+# =============================================================================
+
+- name: Download the GLPI Agent MSI
+  ansible.windows.win_get_url:
+    url: "{{ glpi_agent_url }}"
+    dest: 'C:\Windows\Temp\glpi-agent.msi'
+
+- name: Install the GLPI Agent (inventory to the GLPI server)
+  ansible.windows.win_package:
+    path: 'C:\Windows\Temp\glpi-agent.msi'
+    # MSI public properties: report to our GLPI server, run inventory now,
+    # and open the local firewall for the agent.
+    arguments: 'SERVER="{{ glpi_agent_server }}" RUNNOW=1 ADD_FIREWALL_EXCEPTION=1 /norestart'
+    state: present
+
+- name: Trigger an inventory run now (in case the service was already present)
+  ansible.windows.win_shell: >
+    & "$env:ProgramFiles\GLPI-Agent\glpi-agent.bat" --force --server "{{ glpi_agent_server }}"
+  register: glpi_agent_run
+  changed_when: true
+  failed_when: false
+
+- name: Show GLPI Agent status
+  ansible.builtin.debug:
+    msg: "GLPI Agent installed on {{ inventory_hostname }}, reporting to {{ glpi_agent_server }}"

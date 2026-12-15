@@ -13,6 +13,12 @@
 - name: Stand up the GLPI IT service desk
   hosts: glpi
   gather_facts: false
+  # This playbook lives in playbooks/, so Ansible does NOT auto-load the
+  # top-level group_vars/all.yml (that only happens for site.yml at the root).
+  # Load it explicitly so the LDAP config can derive from the domain's single
+  # source of truth (domain_name, dc_ip, domain_users, ...).
+  vars_files:
+    - ../group_vars/all.yml
   roles:
     - glpi_server
 

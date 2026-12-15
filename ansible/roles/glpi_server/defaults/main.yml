@@ -52,8 +52,11 @@ glpi_ldap_port: 389
 # DC=MARVEL,DC=local  (built from the dotted domain name)
 glpi_ldap_basedn: "DC={{ domain_name.split('.') | join(',DC=') }}"
 # Bind as a *non-admin* domain user (least privilege; can still read the tree).
+# Use the UPN form, NOT MARVEL\fcastle: GLPI's legacy slash-sanitization strips
+# the backslash on read, so a NetBIOS\sam bind DN arrives as "MARVELfcastle" and
+# AD rejects it (err 52e). The UPN has no backslash and AD binds with it fine.
 glpi_ldap_bind_sam: "fcastle"
-glpi_ldap_binddn: "{{ domain_netbios }}\\{{ glpi_ldap_bind_sam }}"   # MARVEL\fcastle
+glpi_ldap_binddn: "{{ glpi_ldap_bind_sam }}@{{ domain_name }}"   # fcastle@MARVEL.local
 glpi_ldap_bind_password: "{{ (domain_users | selectattr('sam', 'equalto', glpi_ldap_bind_sam) | first).password }}"
 glpi_ldap_login_field: "samaccountname"
 # Enabled person accounts only — excludes computer objects, disabled accounts

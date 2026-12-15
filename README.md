@@ -164,7 +164,7 @@ Makefile                      # one-command entrypoints (make help)
 engagement/                   # MakroNomad consulting deliverable (plan, findings, register, exec report)
 scenarios/wordpress/          # optional vulnerable WordPress target (Docker or VM)
 ansible/playbooks/            # optional, pick-and-choose scenario playbooks
-itops/                        # 🚧 planned: IT ops runbooks, KB, Jira, remediation status (#6)
+itops/                        # 🚧 planned: IT ops runbooks, KB, remediation status (#6)
 wazuh/                        # 🚧 planned: custom Wazuh rules + agent config (#7)
 ```
 
@@ -248,19 +248,20 @@ The engagement becomes a three-chapter story — **assess → remediate → veri
 | Wazuh detections | Inventory, AD change audit trail, file integrity monitoring, CIS/SCA scores before and after, custom rules for Kerberoasting, DCSync, pass-the-hash and password spraying (MITRE ATT&CK mapped) | Before/after evidence | 🚧 In progress |
 | `itops/` docs | Runbooks, knowledge-base articles, and a remediation status table linking each finding to its fix and evidence | All findings | 🚧 In progress |
 
-**Planned architecture**
+**IT-ops architecture** (GLPI live; Wazuh planned)
 
 ```
  Azure lab (10.0.2.0/24)                          Home
  ┌────────────────────────────────┐               ┌───────────────────────┐
- │ HYDRA-DC   AD + file shares    │── Wazuh ─────▶│ Wazuh server (SIEM)   │
- │ THEPUNISHER / SPIDERMAN        │   agents      └───────────────────────┘
- └────────────────────────────────┘   (tailnet only, 1514/1515)
+ │ HYDRA-DC     AD + file shares  │── Wazuh ─────▶│ Wazuh server (SIEM)   │
+ │ THEPUNISHER  workstation       │   agents      └───────────────────────┘
+ │ SPIDERMAN    GLPI service desk │   (tailnet only, 1514/1515)
+ └────────────────────────────────┘
                ▲
                │ RDP / WinRM / attacks over the tailnet
  Kali ─────────┘   + Terraform / Ansible
 
- Jira Service Management (Atlassian Cloud): help desk tickets, worked against the lab above
+ GLPI (self-hosted on SPIDERMAN): service desk + asset inventory, AD users synced over LDAP
 ```
 
 > The 4-vCPU quota leaves no room for a dedicated file server, so department shares live on

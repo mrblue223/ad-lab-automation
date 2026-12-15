@@ -121,14 +121,31 @@
   ansible.builtin.meta: flush_handlers
 
 # ---- Headless GLPI install -------------------------------------------------
-# config/config_db.php only exists once GLPI is installed, so it is our
-# idempotency guard: the installer runs once, never again.
+# Guard on the ACTUAL install state (a core table), not config_db.php: GLPI
+# writes config_db.php even when an install fails, so a file-based guard would
+# skip the real install forever after one failure.
+- name: Check whether GLPI is already installed
+  become: true
+  ansible.builtin.command: >
+    mysql -N -u {{ glpi_db_user }} -p{{ glpi_db_password }} {{ glpi_db_name }}
+    -e "SELECT 1 FROM glpi_configs LIMIT 1;"
+  register: glpi_install_state
+  changed_when: false
+  failed_when: false
+
+- name: Remove a stale config_db.php from a half-finished install
+  become: true
+  ansible.builtin.file:
+    path: "{{ glpi_webroot }}/config/config_db.php"
+    state: absent
+  when: glpi_install_state.rc != 0
+
 - name: Run the GLPI console installer
   become: true
   become_user: www-data
   # No --reconfigure: that flag makes GLPI DROP/CREATE the database, which needs
   # privileges the scoped 'glpi' user doesn't have. The DB is pre-created and
-  # empty, so GLPI installs its tables into it (the managed-database pattern).
+  # the user has ALL on it, so GLPI installs its tables into it.
   ansible.builtin.command:
     cmd: >
       php bin/console db:install
@@ -139,9 +156,9 @@
       --default-language={{ glpi_default_language }}
       --no-interaction
     chdir: "{{ glpi_webroot }}"
-    creates: "{{ glpi_webroot }}/config/config_db.php"
   environment:
     HOME: /tmp # www-data's home (/var/www) isn't writable for Ansible's tmp
+  when: glpi_install_state.rc != 0
 
 # ---- Post-install hardening (GLPI's own security checklist) ----------------
 - name: Remove the web installer (GLPI flags it as a risk once installed)

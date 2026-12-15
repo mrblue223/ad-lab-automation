@@ -319,7 +319,8 @@ echo
 say "Authenticating over WinRM (win_ping)"
 ok=0
 for attempt in 1 2 3 4 5; do
-  if (cd ansible && ansible all -i "$INVENTORY" -m ansible.windows.win_ping -o); then ok=1; break; fi
+  # win_ping is Windows-only; exclude the Linux 'glpi' group (GLPI server).
+  if (cd ansible && ansible 'all:!glpi' -i "$INVENTORY" -m ansible.windows.win_ping -o); then ok=1; break; fi
   warn "win_ping attempt $attempt failed; retrying in 30s"; sleep 30
 done
 [ "$ok" -eq 1 ] || winrm_diagnostics "${!HOSTS[@]}"

@@ -27,9 +27,12 @@ attacks run against.
    every risk backed by a real exploit here. Start at [`engagement/`](engagement/) or the
    [MakroNomad section](#makronomad-engagement-optional-scenario-layer) below.
 3. **IT operations, remediation and monitoring (🚧 IN PROGRESS)** — MakroNomad hires us as its IT
-   admin after the pentest: day-to-day IT (onboarding/offboarding, department shares, GPO, a Jira
-   help desk), remediation of every finding, and **Wazuh** monitoring that proves the fixes work.
-   See the [roadmap](#roadmap--it-operations-and-monitoring--in-progress) below.
+   admin after the pentest: day-to-day IT (a **GLPI service desk + asset inventory**,
+   onboarding/offboarding, department shares, GPO), remediation of every finding, and **Wazuh**
+   monitoring that proves the fixes work. **First chapter shipped:** SPIDERMAN rebuilt as a Linux
+   GLPI server with the Windows hosts auto-inventoried and AD users synced over LDAP — see
+   [What's new](#-completed--the-it-ops-layer-begins-glpi-service-desk) and the
+   [roadmap](#roadmap--it-operations-and-monitoring--in-progress) below.
 
 The engagement pieces are **pick-and-choose** and never alter the base lab.
 
@@ -41,12 +44,14 @@ The engagement pieces are **pick-and-choose** and never alter the base lab.
 |------|------|----|----|
 | HYDRA-DC | Domain Controller + AD CS | Windows Server 2022 | 10.0.2.10 |
 | THEPUNISHER | Workstation | Windows 11 (Azure) / 10 (Vagrant) | 10.0.2.11 |
-| SPIDERMAN | Workstation | Windows 11 (Azure) / 10 (Vagrant) | 10.0.2.12 |
+| SPIDERMAN | IT service desk + asset inventory (GLPI) | Ubuntu 24.04 (Azure) | 10.0.2.12 |
 
 Fully configured: forest `MARVEL.local`, four users (incl. `tstark` as Domain Admin and
 `SQL_Service` — a **Kerberoastable, RC4-forced, Domain-Admin** service account with its password
-in its AD Description), the `hackme` share, an SPN, Defender + firewall off on all hosts, both
-workstations domain-joined with `fcastle` seeded as local admin.
+in its AD Description), the `hackme` share, an SPN, Defender + firewall off on the Windows hosts,
+and THEPUNISHER domain-joined with `fcastle` seeded as local admin. (SPIDERMAN has been
+decommissioned as a workstation and rebuilt as the Linux GLPI server — see the
+[IT-ops layer](#-completed--the-it-ops-layer-begins-glpi-service-desk).)
 
 **Every weakness is baked into the Ansible roles — a fresh `./deploy-azure.sh` is attack-ready
 out of the box, no manual patching.** Full catalogue (intended attack + real-world mitigation per
@@ -143,9 +148,12 @@ ansible/
   roles/
     domain_controller/        # promote forest, AD CS, users, SPN, share, GPO
     domain_member/            # static IP+DNS, domain join, local admin, weakenings
+    glpi_server/              # LAMP + GLPI 10 on SPIDERMAN; native inventory + AD LDAP import
+    glpi_agent/               # GLPI Agent on the Windows hosts (asset inventory)
+  playbooks/itops-glpi.yml    # IT-ops layer: make scenario-glpi
   inventory/vagrant.ini       # (azure_generated.yml is written by Terraform)
 vagrant/Vagrantfile           # local VirtualBox path
-terraform/*.tf                # Azure path (RG, VNet, NSG, 3 VMs, WinRM)
+terraform/*.tf                # Azure path (RG, VNet, NSG, DC + workstation + GLPI VM, WinRM)
 terraform/scripts/            # per-VM bootstrap (WinRM/HTTPS; Tailscale subnet router on the DC)
 scripts/azure-preflight.py    # size / disk-controller / quota checks
 scripts/tailnet-check.py      # Kali + subnet-router tunnel checks (make azure-tailnet)
@@ -199,23 +207,43 @@ Cloud storage exposure (F-001) is reproduced in your own AWS/Azure account — s
 
 ## Roadmap — IT operations and monitoring (🚧 IN PROGRESS)
 
-> 🚧 **Work in progress.** Nothing below is merged yet. It is planned and tracked in
+### ✅ Completed — the IT-ops layer begins: GLPI service desk
+
+*Shipped Dec 14, 2026.* The first IT-ops chapter is built and merged — an optional layer, run with
+one command (`make scenario-glpi INV=azure_generated.yml`), that never touches the attack surface:
+
+- **SPIDERMAN decommissioned as a Windows workstation and rebuilt as an Ubuntu 24.04 VM** running
+  **GLPI 10.0.18** (IT service desk + CMDB) on a LAMP stack — installed **headless via GLPI's
+  console**, entirely as code. No public IP; reached over the tailnet like the rest of the lab.
+- **Native asset inventory:** **GLPI Agent 1.21** deployed to HYDRA-DC and THEPUNISHER over WinRM.
+  Both Windows hosts auto-report full hardware + software inventory (OS, CPU, serials, ~66 software
+  entries) into **Assets → Computers**. GLPI's native inventory is enabled as part of the role
+  (it ships *off* by default).
+- **Active Directory integration:** GLPI wired to `MARVEL.local` over **LDAP**, binding
+  least-privilege as `fcastle@MARVEL.local` (UPN — GLPI mangles `DOMAIN\user` binds). The domain
+  users (`tstark`, `fcastle`, `pparker`, `SQL_Service`, …) sync into **Administration → Users** via
+  `glpi:ldap:synchronize_users`, carrying their names from AD.
+- **Fully reproducible:** tearing the lab down resets GLPI's data; `make scenario-glpi` restores the
+  whole service desk — server, agents and AD sync — from nothing. Details in
+  [documentation/glpi.md](documentation/glpi.md).
+
+> 🚧 **Still in progress.** The pieces below are planned and tracked in
 > [#6 — IT ops layer](https://github.com/mrblue223/ad-lab-automation/issues/6) and
 > [#7 — Wazuh SIEM](https://github.com/mrblue223/ad-lab-automation/issues/7). Like the engagement,
-> every piece will be an **optional layer**: the base lab stays vulnerable and PNPT-ready.
+> every piece is an **optional layer**: the base lab stays vulnerable and PNPT-ready.
 
 The engagement becomes a three-chapter story — **assess → remediate → verify**:
 
 1. **Assess (done):** the pentest and business deliverables in [`engagement/`](engagement/).
-2. **Remediate and operate (🚧):** MakroNomad hires us as its IT admin. We run day-to-day IT and
-   fix every finding.
+2. **Remediate and operate (🚧 — GLPI service desk ✅ done):** MakroNomad hires us as its IT admin.
+   We run day-to-day IT (the GLPI service desk + asset inventory is live) and fix every finding.
 3. **Verify (🚧):** Wazuh shows the attacks being detected, then failing once the domain is hardened.
 
 | Planned piece | What it does | Fixes / proves | Status |
 |---|---|---|---|
 | `make scenario-itops` | Department OUs and groups, ~15 synthetic MakroNomad staff, onboarding/offboarding PowerShell, expiring contractor accounts, least-privilege department shares, GPO drive mappings | F-004, F-006 | 🚧 In progress |
 | `make scenario-hardened` | De-privileged AES-only service account, SMB signing, LLMNR off, Defender and firewall on, LAPS, BitLocker, tested backup and restore | F-002, F-003, F-004, F-006 | 🚧 In progress |
-| Jira Service Management help desk | Cloud help desk (free plan): customer portal, realistic tickets worked against the lab's real users and hosts, SLA, automation | Day-to-day IT | 🚧 In progress |
+| `make scenario-glpi` | **GLPI 10 service desk + CMDB** on SPIDERMAN (Linux); GLPI Agent inventory on the Windows hosts; AD users synced over LDAP | Day-to-day IT, asset mgmt | ✅ **Done** |
 | `make scenario-wazuh` | Wazuh agents on all 3 hosts reporting to a self-hosted Wazuh server over the tailnet (only ports 1514/1515 allowed) | Monitoring | 🚧 In progress |
 | Wazuh detections | Inventory, AD change audit trail, file integrity monitoring, CIS/SCA scores before and after, custom rules for Kerberoasting, DCSync, pass-the-hash and password spraying (MITRE ATT&CK mapped) | Before/after evidence | 🚧 In progress |
 | `itops/` docs | Runbooks, knowledge-base articles, and a remediation status table linking each finding to its fix and evidence | All findings | 🚧 In progress |

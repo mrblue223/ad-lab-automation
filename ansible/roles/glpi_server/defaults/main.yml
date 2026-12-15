@@ -40,3 +40,22 @@ glpi_php_packages:
 # After install, GLPI's default super-admin is  glpi / glpi  — CHANGE IT on
 # first login (the UI nags you to). Other seeded accounts: tech/tech,
 # normal/normal, post-only/postonly.
+
+# ---- Active Directory / LDAP integration -----------------------------------
+# Wire GLPI to the MARVEL.local domain so it imports the AD users (fcastle,
+# pparker, tstark, SQL_Service, ...) as GLPI users. Values derive from the
+# single source of truth in group_vars/all.yml.
+glpi_ldap_enabled: true
+glpi_ldap_name: "{{ domain_name }}"                     # MARVEL.local
+glpi_ldap_host: "{{ dc_ip }}"                           # 10.0.2.10 (HYDRA-DC)
+glpi_ldap_port: 389
+# DC=MARVEL,DC=local  (built from the dotted domain name)
+glpi_ldap_basedn: "DC={{ domain_name.split('.') | join(',DC=') }}"
+# Bind as a *non-admin* domain user (least privilege; can still read the tree).
+glpi_ldap_bind_sam: "fcastle"
+glpi_ldap_binddn: "{{ domain_netbios }}\\{{ glpi_ldap_bind_sam }}"   # MARVEL\fcastle
+glpi_ldap_bind_password: "{{ (domain_users | selectattr('sam', 'equalto', glpi_ldap_bind_sam) | first).password }}"
+glpi_ldap_login_field: "samaccountname"
+# Enabled person accounts only — excludes computer objects, disabled accounts
+# (Guest, krbtgt) via the AD userAccountControl bit test.
+glpi_ldap_condition: "(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"

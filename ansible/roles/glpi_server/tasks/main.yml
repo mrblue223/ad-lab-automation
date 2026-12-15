@@ -184,6 +184,59 @@
   changed_when: false
   failed_when: false
 
+# ---- Active Directory / LDAP user import ----------------------------------
+# Wire GLPI to the domain and import the AD users. The script creates the
+# directory config through GLPI's API (encrypts the bind password with the
+# instance key); then the console command pulls the users in.
+- name: Configure AD LDAP + import domain users
+  when: glpi_ldap_enabled | bool
+  block:
+    - name: Render the LDAP-directory bootstrap script (holds the bind password)
+      become: true
+      ansible.builtin.template:
+        src: glpi_create_ldap.php.j2
+        dest: /tmp/glpi_create_ldap.php
+        owner: www-data
+        group: www-data
+        mode: "0600"
+      no_log: true
+
+    - name: Create/refresh the AD LDAP directory in GLPI
+      become: true
+      become_user: www-data
+      ansible.builtin.command: php /tmp/glpi_create_ldap.php
+      args:
+        chdir: "{{ glpi_webroot }}"
+      environment:
+        HOME: /tmp
+      register: glpi_ldap_create
+      changed_when: "'CREATED' in glpi_ldap_create.stdout or 'UPDATED' in glpi_ldap_create.stdout"
+
+    - name: Import/synchronise the AD users into GLPI
+      become: true
+      become_user: www-data
+      # Bare command (no -c/-u) both creates new users and updates existing ones.
+      ansible.builtin.command: php bin/console glpi:ldap:synchronize_users --no-interaction
+      args:
+        chdir: "{{ glpi_webroot }}"
+      environment:
+        HOME: /tmp
+      register: glpi_ldap_sync
+      changed_when: true
+      failed_when: false
+
+    - name: Show the LDAP import result
+      ansible.builtin.debug:
+        msg: >-
+          {{ glpi_ldap_create.stdout | default('') }}
+          — sync rc={{ glpi_ldap_sync.rc | default('n/a') }}
+  always:
+    - name: Remove the bootstrap script (it contains the bind password)
+      become: true
+      ansible.builtin.file:
+        path: /tmp/glpi_create_ldap.php
+        state: absent
+
 # ---- Post-install hardening (GLPI's own security checklist) ----------------
 - name: Remove the web installer (GLPI flags it as a risk once installed)
   become: true

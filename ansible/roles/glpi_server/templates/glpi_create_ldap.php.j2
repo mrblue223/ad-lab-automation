@@ -1,0 +1,76 @@
+<?php
+/**
+ * glpi_create_ldap.php  —  rendered by Ansible (glpi_server role), lab use only.
+ *
+ * Idempotently create (or update) an Active Directory LDAP directory in GLPI
+ * using GLPI's own AuthLDAP class, so the bind password is encrypted with the
+ * instance key exactly as the web UI would do it. Then the role runs
+ * `bin/console glpi:ldap:synchronize_users` to import the domain users.
+ *
+ * Unknown columns are filtered against the live schema so this stays portable
+ * across GLPI 10.x point releases.
+ */
+
+define('GLPI_ROOT', '{{ glpi_webroot }}');
+chdir(GLPI_ROOT);
+include GLPI_ROOT . '/inc/includes.php';
+
+global $DB;
+
+$name = '{{ glpi_ldap_name }}';
+
+$desired = [
+    'name'            => $name,
+    'host'            => '{{ glpi_ldap_host }}',
+    'port'            => {{ glpi_ldap_port }},
+    'basedn'          => '{{ glpi_ldap_basedn }}',
+    'rootdn'          => '{{ glpi_ldap_binddn }}',
+    'rootdn_passwd'   => '{{ glpi_ldap_bind_password }}',
+    'login_field'     => '{{ glpi_ldap_login_field }}',
+    'condition'       => '{{ glpi_ldap_condition }}',
+    // AD attribute mappings so imported users carry real names/email/phone.
+    'realname_field'  => 'sn',
+    'firstname_field' => 'givenname',
+    'email1_field'    => 'mail',
+    'phone_field'     => 'telephonenumber',
+    'mobile_field'    => 'mobile',
+    'title_field'     => 'title',
+    'group_field'     => 'memberof',
+    'entities_id'     => 0,
+    'is_recursive'    => 1,
+    'is_active'       => 1,
+    'use_tls'         => 0,
+    'use_dn'          => 1,
+];
+
+// Keep only keys that are real columns in this GLPI's glpi_authldaps table.
+$cols  = $DB->listFields('glpi_authldaps');
+$input = array_filter(
+    $desired,
+    static function ($k) use ($cols) {
+        return isset($cols[$k]);
+    },
+    ARRAY_FILTER_USE_KEY
+);
+
+$ldap     = new AuthLDAP();
+$existing = $ldap->find(['name' => $name]);
+
+if (count($existing) > 0) {
+    $row        = reset($existing);
+    $input['id'] = $row['id'];
+    if ($ldap->update($input)) {
+        echo "UPDATED AuthLDAP '{$name}' (id={$row['id']})\n";
+        exit(0);
+    }
+    fwrite(STDERR, "FAILED to update AuthLDAP '{$name}'\n");
+    exit(1);
+}
+
+$id = $ldap->add($input);
+if ($id) {
+    echo "CREATED AuthLDAP '{$name}' (id={$id})\n";
+    exit(0);
+}
+fwrite(STDERR, "FAILED to create AuthLDAP '{$name}'\n");
+exit(1);

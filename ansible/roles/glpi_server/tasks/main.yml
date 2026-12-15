@@ -160,6 +160,30 @@
     HOME: /tmp # www-data's home (/var/www) isn't writable for Ansible's tmp
   when: glpi_install_state.rc != 0
 
+# ---- Enable native inventory ----------------------------------------------
+# GLPI 10 ships native inventory DISABLED. Until it's on, the agents POST to
+# /front/inventory.php and GLPI silently drops them, so Assets > Computers
+# stays empty. Flip the config flag, then clear the cache (GLPI caches config,
+# so a raw DB write alone won't take effect until the cache is rebuilt).
+- name: Enable GLPI native inventory (off by default on a fresh install)
+  become: true
+  community.mysql.mysql_query:
+    login_host: localhost
+    login_user: "{{ glpi_db_user }}"
+    login_password: "{{ glpi_db_password }}"
+    login_db: "{{ glpi_db_name }}"
+    query: >-
+      INSERT INTO glpi_configs (context, name, value)
+      VALUES ('inventory', 'enabled_inventory', '1')
+      ON DUPLICATE KEY UPDATE value = VALUES(value)
+  register: glpi_inventory_enable
+
+- name: Clear the GLPI cache so the inventory flag is re-read from the DB
+  become: true
+  ansible.builtin.command: find {{ glpi_webroot }}/files/_cache -mindepth 1 -delete
+  changed_when: false
+  failed_when: false
+
 # ---- Post-install hardening (GLPI's own security checklist) ----------------
 - name: Remove the web installer (GLPI flags it as a risk once installed)
   become: true

@@ -15,3 +15,6 @@ glpi_agent_url: "https://github.com/glpi-project/glpi-agent/releases/download/{{
 # server (SPIDERMAN, first entry of glpi_servers) over the private subnet.
 glpi_agent_server_ip: "{{ (groups['glpi'] | map('extract', hostvars, 'ansible_host') | list | first) | default('10.0.2.12') }}"
 glpi_agent_server: "http://{{ glpi_agent_server_ip }}/front/inventory.php"
+
+# Windows install directory (holds glpi-agent.exe, used to force a run).
+glpi_agent_install_dir: 'C:\Program Files\GLPI-Agent'

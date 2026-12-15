@@ -24,6 +24,18 @@
     state: started
   failed_when: false
 
+# Force an inventory POST now. The RUNNOW at install time may have fired before
+# native inventory was enabled server-side (GLPI drops inventories until then),
+# so re-send. win_command runs the exe directly: the GLPI Agent explicitly must
+# NOT be launched via PowerShell (win_shell), which alters env it can't handle.
+- name: Force an immediate inventory run
+  ansible.windows.win_command: '"{{ glpi_agent_install_dir }}\glpi-agent.exe" --force'
+  register: glpi_agent_force
+  changed_when: true
+  failed_when: false
+
 - name: Show GLPI Agent status
   ansible.builtin.debug:
-    msg: "GLPI Agent installed on {{ inventory_hostname }}, reporting to {{ glpi_agent_server }} (RUNNOW pushed the first inventory)"
+    msg: >-
+      GLPI Agent on {{ inventory_hostname }} reporting to {{ glpi_agent_server }}
+      (force run rc={{ glpi_agent_force.rc | default('n/a') }})

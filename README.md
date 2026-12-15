@@ -64,13 +64,13 @@ write-ups under [documentation/walkthroughs/](documentation/walkthroughs/kerbero
 
 ```
                     ┌─────────────────────────────┐
-                    │   ansible/  (shared config)  │
-                    │  roles: domain_controller,   │
-                    │         domain_member        │
-                    │  group_vars/all.yml  ← truth │
+                    │   ansible/  (shared config) │
+                    │  roles: domain_controller,  │
+                    │         domain_member       │
+                    │  group_vars/all.yml ← truth │
                     └──────────────┬──────────────┘
                                    │ WinRM
-              ┌────────────────────┴────────────────────┐
+              ┌────────────────────┴──────────────-──────┐
               │                                          │
      ┌────────▼─────────┐                      ┌─────────▼────────┐
      │  vagrant/        │                      │  terraform/      │

@@ -8,7 +8,10 @@
 - name: Install LAMP stack, PHP extensions and helpers
   become: true
   ansible.builtin.apt:
-    name: "{{ ['apache2', 'mariadb-server', 'unzip', 'python3-pymysql'] + glpi_php_packages }}"
+    # 'acl' lets Ansible hand temp files to an unprivileged become_user
+    # (www-data) for the headless GLPI install; without it the console task
+    # fails with "Failed to set permissions on the temporary files".
+    name: "{{ ['apache2', 'mariadb-server', 'unzip', 'python3-pymysql', 'acl'] + glpi_php_packages }}"
     state: present
     update_cache: true
     cache_valid_time: 3600

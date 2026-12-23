@@ -1,0 +1,64 @@
+<?php
+/**
+ * glpi_configure_access.php — rendered by Ansible (glpi_server role), lab/IT-ops layer.
+ *
+ * Cybersecurity-minded access control for the (out-of-scope) GLPI instance:
+ *   1. Grant Super-Admin to the AD-backed admin account ({{ glpi_ad_admin_sam }}),
+ *      which the LDAP sync imported — identity lives in AD, GLPI only authorizes.
+ *   2. Keep ONE local break-glass super-admin ('glpi') with a strong password and
+ *      active, so admins can still get in when AD/LDAP is unreachable.
+ *   3. Disable the unused default demo accounts (tech / normal / post-only).
+ *
+ * Idempotent where it can be: the profile grant and the disables only act when
+ * needed. The break-glass password is re-asserted every run (cannot be read back
+ * to compare), which is the one intentional non-idempotent step.
+ */
+
+define('GLPI_ROOT', '{{ glpi_webroot }}');
+chdir(GLPI_ROOT);
+include GLPI_ROOT . '/inc/includes.php';
+
+$changed = [];
+
+// --- 1. Super-Admin (profiles_id = 4) for the AD admin account --------------
+$user  = new User();
+$found = $user->find(['name' => '{{ glpi_ad_admin_sam }}']);
+if (count($found) > 0) {
+    $uid = (int) reset($found)['id'];
+    if (!countElementsInTable('glpi_profiles_users',
+            ['users_id' => $uid, 'profiles_id' => 4])) {
+        (new Profile_User())->add([
+            'users_id'     => $uid,
+            'profiles_id'  => 4,        // Super-Admin
+            'entities_id'  => 0,
+            'is_recursive' => 1,
+        ]);
+        $changed[] = 'granted Super-Admin to {{ glpi_ad_admin_sam }}';
+    }
+} else {
+    fwrite(STDERR, "WARN: AD admin '{{ glpi_ad_admin_sam }}' not found — did the LDAP sync import it?\n");
+}
+
+// --- 2. Break-glass local 'glpi': strong password, kept active --------------
+$bg = new User();
+if ($bg->getFromDBbyName('glpi')) {
+    $bg->update([
+        'id'        => $bg->getID(),
+        'is_active' => 1,
+        'password'  => '{{ glpi_breakglass_password }}',
+        'password2' => '{{ glpi_breakglass_password }}',
+    ]);
+    $changed[] = 'secured break-glass local glpi account';
+}
+
+// --- 3. Disable the unused default demo accounts ----------------------------
+foreach (['tech', 'normal', 'post-only'] as $name) {
+    $demo = new User();
+    if ($demo->getFromDBbyName($name) && (int) $demo->fields['is_active'] === 1) {
+        $demo->update(['id' => $demo->getID(), 'is_active' => 0]);
+        $changed[] = "disabled default account '$name'";
+    }
+}
+
+echo (count($changed) > 0 ? 'CHANGED: ' . implode('; ', $changed) : 'OK (no change needed)') . "\n";
+exit(0);

@@ -37,4 +37,4 @@ case "$CODE" in
   *)          bad "GLPI returned HTTP $CODE" "check Apache on SPIDERMAN (ssh in: sudo systemctl status apache2)";;
 esac
 echo
-echo "Login: glpi / glpi  (Login source = Internal database). Reset: see documentation/glpi.md."
+echo "Login: glpiadmin via AD (Login source = MARVEL.local), or break-glass glpi (Internal). See documentation/glpi.md."

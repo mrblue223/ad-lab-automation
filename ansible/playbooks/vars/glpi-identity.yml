@@ -6,11 +6,13 @@
 # =============================================================================
 # Dedicated, least-privilege AD account used to administer GLPI. NOT a Domain
 # Admin, NOT one of the deliberately-weak lab users.
+# NOTE (AD complexity): the password must NOT contain the account name or 3+
+# char chunks of the display name (no "glpi"/"admin"), or New-ADUser rejects it.
 glpi_ad_admin_sam: "glpiadmin"
 glpi_ad_admin_name: "GLPI Admin"
 glpi_ad_admin_group: "GLPI Admins"
-glpi_ad_admin_password: "GLPIadm!n-2026-ChangeMe"
+glpi_ad_admin_password: "Kf7x-Np3Qr-Zw9m-Vb2Tq"
 
 # Break-glass LOCAL GLPI super-admin: strong, unique, kept active so you can get
 # in even when AD/LDAP is unreachable. Not the default glpi/glpi.
-glpi_breakglass_password: "GLPIbr3ak-Gl@ss-2026-ChangeMe"
+glpi_breakglass_password: "Hd4p-Rs8Nk-Xc2L-Mw6Bt"

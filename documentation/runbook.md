@@ -1,5 +1,40 @@
 # Runbook
 
+## Daily resume (an already-built lab)
+
+Most days you are **resuming**, not building. Do **not** run `make azure` to resume - its
+pre-flight dies if Tailscale is not up, and it is for a first build or a config change. The
+resume flow is:
+
+```bash
+sudo systemctl enable --now tailscaled      # Tailscale must be running FIRST
+sudo tailscale up --accept-routes           # accept HYDRA-DC's 10.0.2.0/24 route
+make azure-start                            # boot the deallocated VMs
+# give AD DS ~3 minutes, then:
+make status                                 # one concrete health check (below)
+```
+
+## `make status` - one concrete health check
+
+Checks, in the order things usually break: tailscaled running, HYDRA-DC in the tailnet, the DC
+reachable (ping), AD auth (fcastle), and GLPI serving. Every FAIL prints the fix. Run it whenever
+"nothing works" so you fix the layer that is actually down instead of guessing.
+
+## Common gotchas
+
+- **`make azure` fails with "Fix Tailscale on this machine".** tailscaled is not running. Start it
+  (`sudo systemctl enable --now tailscaled && sudo tailscale up --accept-routes`). To *resume* a
+  built lab, use `make azure-start`, not `make azure`.
+- **The GLPI scenario looks stuck on "Install LAMP stack".** It is not - apt is pulling Apache +
+  MariaDB + PHP, which takes a few minutes. Do not Ctrl+C; let it reach `sync rc=0` near the end.
+- **The lab is unreachable even though a DC node is online.** Rebuilds pile up duplicate Tailscale
+  nodes (`marvel-hydra-dc`, `-1`, `-2`, ...) all still approved for `10.0.2.0/24`; if the primary
+  route lands on a dead one, traffic fails. Delete the offline duplicates on the Machines page,
+  keeping only the Connected one - see [tailscale.md](tailscale.md).
+- **Cannot log into GLPI.** See [glpi.md](glpi.md) -> Logging in & resetting the password.
+
+---
+
 ## Deploy
 
 Before the **first** deploy, in tailscale mode (the default), do the one-time steps in

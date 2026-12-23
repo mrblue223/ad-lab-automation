@@ -102,6 +102,54 @@
       gpupdate /force | Out-Null
   when: disable_defender | bool
 
+# ---- 5. Help-desk admin bench: Remote Desktop + RSAT -----------------------
+# The workstation is the admin bench. RDP is enabled here (NOT on the DC) so you
+# reach THIS box, and RSAT puts Active Directory Users and Computers + the AD
+# PowerShell module here — so you unlock/manage AD accounts from the workstation,
+# never by logging into the domain controller.
+- name: Enable Remote Desktop (workstation only; NLA kept on)
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $changed = $false
+      $ts  = 'HKLM:\System\CurrentControlSet\Control\Terminal Server'
+      if ((Get-ItemProperty $ts -Name fDenyTSConnections).fDenyTSConnections -ne 0) {
+        Set-ItemProperty $ts -Name fDenyTSConnections -Value 0; $changed = $true
+      }
+      # Keep Network Level Authentication required (more secure).
+      $rdp = "$ts\WinStations\RDP-Tcp"
+      if ((Get-ItemProperty $rdp -Name UserAuthentication).UserAuthentication -ne 1) {
+        Set-ItemProperty $rdp -Name UserAuthentication -Value 1; $changed = $true
+      }
+      Enable-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue
+      if ((Get-Service TermService).Status -ne 'Running') {
+        Set-Service TermService -StartupType Automatic; Start-Service TermService; $changed = $true
+      }
+      $Ansible.Changed = $changed
+  when: enable_rdp | default(false) | bool
+
+- name: Install RSAT Active Directory tools (ADUC + AD PowerShell)
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $changed = $false
+      # ProductType: 1 = client (Win10/11), 2 = DC, 3 = server.
+      $pt = (Get-CimInstance Win32_OperatingSystem).ProductType
+      if ($pt -eq 1) {
+        # Windows client: RSAT is a Feature on Demand (pulled from Windows Update).
+        $cap = 'Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0'
+        if ((Get-WindowsCapability -Online -Name $cap).State -ne 'Installed') {
+          Add-WindowsCapability -Online -Name $cap | Out-Null; $changed = $true
+        }
+      } else {
+        # Windows Server fallback: RSAT-AD-Tools feature.
+        if (-not (Get-WindowsFeature -Name RSAT-AD-Tools).Installed) {
+          Install-WindowsFeature -Name RSAT-AD-Tools -IncludeAllSubFeature | Out-Null; $changed = $true
+        }
+      }
+      $Ansible.Changed = $changed
+  when: install_rsat_tools | default(false) | bool
+
 - name: "LAB NOTE — workstation ready"
   ansible.builtin.debug:
     msg: "{{ ws_name }} ({{ ws_ip }}) joined {{ domain_name }}; local admins: {{ local_admins | join(', ') }}"

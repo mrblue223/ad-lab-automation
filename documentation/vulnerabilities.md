@@ -15,13 +15,13 @@ them anywhere real, and never expose this lab beyond your tailnet / your own `/3
 |---|---|---|
 | HYDRA-DC (10.0.2.10) | Domain Controller + AD CS (Enterprise Root CA) | Windows Server 2022 |
 | THEPUNISHER (10.0.2.11) | Domain-joined workstation | Windows 11 24H2 Pro |
-| SPIDERMAN (10.0.2.12) | Domain-joined workstation | Windows 11 24H2 Pro |
+| SPIDERMAN (10.0.2.12) | IT service desk (GLPI), **not** domain-joined | Ubuntu 24.04 LTS |
 
 | User | Password | Privilege | Notes |
 |---|---|---|---|
 | tstark | `P@$$w0rd` | **Domain Admin** | the "stolen" DA |
 | SQL_Service | `MYpassword123#` | **Domain Admin** + SPN | Kerberoast target (see V1) |
-| fcastle | `Password1` | **Local admin** on both workstations | relay / psexec path |
+| fcastle | `Password1` | **Local admin** on THEPUNISHER | relay / psexec path |
 | pparker | `Password2` | standard user | foothold user |
 
 All four have **password-never-expires** set.
@@ -90,7 +90,7 @@ Domain/Enterprise/Schema Admins + Group Policy Creator Owners (the `domain_admin
 
 ## V3 — Over-privileged local admin on workstations (fcastle)
 
-`fcastle` is a **local Administrator on both THEPUNISHER and SPIDERMAN** (`local_admins` in
+`fcastle` is a **local Administrator on THEPUNISHER** (`local_admins` in
 group_vars, applied by the `domain_member` role). Enables the classic psexec / relay path.
 
 - **Intended attack:** `nxc smb <ws> -u fcastle -p Password1` → **`(Pwn3d!)`**; dump SAM/LSA,

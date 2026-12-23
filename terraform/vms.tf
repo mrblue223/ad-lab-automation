@@ -1,6 +1,7 @@
 # =============================================================================
-#  vms.tf — the three Windows VMs
-#  HYDRA-DC (Server 2022) + THEPUNISHER/SPIDERMAN (Windows 11, or Server fallback).
+#  vms.tf — the Windows VMs (HYDRA-DC + THEPUNISHER)
+#  HYDRA-DC (Server 2022) + THEPUNISHER (Windows 11, or Server fallback). SPIDERMAN is a
+#  separate Linux GLPI VM — see glpi.tf.
 #
 #  access_mode = "tailscale": NO public IPs. HYDRA-DC joins your tailnet and
 #    advertises 10.0.2.0/24, so your Kali reaches every VM at its private IP.

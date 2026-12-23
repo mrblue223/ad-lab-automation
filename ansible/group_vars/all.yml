@@ -96,7 +96,7 @@ smb_share:
   path: "C:\\Shares\\hackme"
 
 # ---- Local admin seeding on workstations -----------------------------------
-# fcastle as local admin on both workstations enables the psexec / SMB-relay path.
+# fcastle as local admin on THEPUNISHER enables the psexec / SMB-relay path.
 local_admins:
   - "MARVEL\\fcastle"
 

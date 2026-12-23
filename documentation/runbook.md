@@ -1,5 +1,29 @@
 # Runbook
 
+## Admin workstation & the ADUC unlock workflow
+
+A help desk does **not** RDP into a domain controller to manage users — that is
+over-privileged. THEPUNISHER is set up as the **admin bench**: Remote Desktop is
+enabled on it (the DC keeps RDP **off**), and RSAT installs **Active Directory
+Users and Computers (ADUC)** + the AD PowerShell module there. Enabled by
+`enable_rdp` / `install_rsat_tools` in `group_vars/all.yml`; apply with
+`make configure INV=azure_generated.yml`.
+
+Unlock a user the real-world way:
+
+```bash
+# RDP to the WORKSTATION (not the DC) — e.g. from Kali:
+xfreerdp /v:10.0.2.11 /u:tstark /d:MARVEL /p:'<tstark pw>' /cert:ignore +clipboard
+```
+
+Then on THEPUNISHER: **Start -> Windows Tools -> Active Directory Users and
+Computers** -> find the user -> right-click -> **Unlock Account** (and, if they
+truly forgot it, **Reset Password**). ADUC talks to the DC over LDAP/RPC in the
+background; you never log into the DC. The AD PowerShell module is there too, so
+`Unlock-ADAccount <user>` works from the workstation as well.
+
+---
+
 ## Daily resume (an already-built lab)
 
 Most days you are **resuming**, not building. Do **not** run `make azure` to resume - its

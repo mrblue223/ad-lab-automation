@@ -106,6 +106,14 @@ disable_firewall: true      # open SMB (445) for relay / psexec
 disable_llmnr: false        # keep LLMNR ON so the poisoning attack works
 disable_smb_signing: true   # workstations: signing not required (Win11 24H2+ requires it by default)
 
+# ---- Admin workstation (IT-ops / help-desk bench) --------------------------
+# The workstation doubles as the help-desk admin bench: Remote Desktop is turned
+# on so you can reach it, and RSAT (Active Directory Users and Computers + AD
+# PowerShell) is installed so AD accounts are unlocked/managed from THERE — not
+# by logging into the domain controller. The DC deliberately keeps RDP OFF.
+enable_rdp: true            # workstations only (domain_member); the DC stays RDP-off
+install_rsat_tools: true    # ADUC + AD PowerShell on the workstation
+
 # ---- Platform-specific -----------------------------------------------------
 # `lab_platform` (azure | vagrant) is set by the inventory.
 # On Azure the DC forwards non-lab DNS to the Azure resolver so lab hosts can

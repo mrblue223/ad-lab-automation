@@ -11,12 +11,12 @@ against infrastructure you own. The repo only *deploys* the lab; it contains no 
 |---|---|---|---|
 | HYDRA-DC | Domain controller for `MARVEL.local`, DNS, AD CS (Enterprise Root CA `MARVEL-HYDRA-DC-CA`) | Windows Server 2022 Datacenter: Azure Edition | 10.0.2.10 |
 | THEPUNISHER | Domain-joined workstation | Windows 11 Pro 25H2 (or Server, as a fallback) | 10.0.2.11 |
-| SPIDERMAN | Domain-joined workstation | Windows 11 Pro 25H2 (or Server, as a fallback) | 10.0.2.12 |
+| SPIDERMAN | IT service desk + asset inventory (GLPI), **not** domain-joined | Ubuntu 24.04 LTS | 10.0.2.12 |
 
 | User | Notes |
 |---|---|
 | `tstark` / `P@$$w0rd` | Domain Admin. Like the course's copy of Administrator, he is also in Enterprise Admins, Schema Admins and Group Policy Creator Owners. |
-| `fcastle` / `Password1` | Standard user, **local admin on both workstations** |
+| `fcastle` / `Password1` | Standard user, **local admin on THEPUNISHER** |
 | `pparker` / `Password2` | Standard user |
 | `SQL_Service` / `MYpassword123#` | **Domain Admin** service account: **SPN** `HYDRA-DC/SQL_Service.MARVEL.local:60111`, **RC4-only** (`msDS-SupportedEncryptionTypes = 4`) so the roast returns a crackable `$krb5tgs$23$` ticket, and **password stored in its Description** |
 

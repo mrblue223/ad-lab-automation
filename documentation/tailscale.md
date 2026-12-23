@@ -39,6 +39,19 @@ already logged in, `sudo tailscale set --accept-routes` turns it on.
 > `10.0.2.0/24`, so the lab route can't win. Switch that VM to bridged networking. Check with
 > `ip -4 route`: no local route should cover 10.0.2.0/24.
 
+## Stale duplicate DC nodes (after rebuilds)
+
+HYDRA-DC joins the tailnet with a **non-ephemeral** key and a fixed hostname, so every rebuild
+registers a *new* node - `marvel-hydra-dc`, then `-1`, `-2`, `-3`, ... - and the old ones linger
+(expiry is disabled). They all keep their approved **subnet route** for `10.0.2.0/24`. If
+Tailscale picks an **offline** duplicate as the primary router, the whole lab goes unreachable
+even though a DC is online.
+
+Fix: on **https://login.tailscale.com/admin/machines**, delete the offline `marvel-hydra-dc*`
+duplicates, keeping only the Connected one. To stop the pile-up, either use an **ephemeral** auth
+key (dead nodes auto-remove) or remove the DC node before each rebuild (`destroy-azure.sh` reminds
+you to).
+
 ## 2. One-time: lock down your tailnet policy (do this BEFORE the first deploy)
 
 The default Tailscale policy lets **every device reach every other device**. HYDRA-DC is a

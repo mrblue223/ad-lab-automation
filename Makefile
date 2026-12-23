@@ -1,7 +1,7 @@
 # =============================================================================
 #  AD Lab — one-command deploy. `make help` to see targets.
 # =============================================================================
-.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check lint validate scenario-makronomad scenario-glpi scenario-wordpress scenario-wordpress-down scenario-wordpress-vm engagement-up engagement-down
+.PHONY: help setup audit azure azure-down azure-stop azure-start azure-myip azure-tailnet deps up-local destroy-local configure check status lint validate scenario-makronomad scenario-glpi scenario-wordpress scenario-wordpress-down scenario-wordpress-vm engagement-up engagement-down
 
 RG ?= rg-adlab-marvel
 
@@ -49,6 +49,9 @@ configure:  ## Configure the domain via Ansible (INV=vagrant.ini|azure_generated
 
 check:  ## Health-check the DC (needs netexec); DC=<ip> for public mode
 	nxc smb $(or $(DC),10.0.2.10) -u fcastle -p Password1 -d MARVEL.local
+
+status:  ## Concrete health check: tailscale route, DC, AD auth, GLPI
+	@./scripts/status.sh
 
 # ---------- MakroNomad engagement scenarios (optional; layered on the base lab) ----------
 # These are PICK-AND-CHOOSE. Deploy the base domain first (make azure / make up-local),

@@ -1,15 +1,56 @@
 ---
 # =============================================================================
 #  itops-glpi.yml — IT-ops layer: stand up the GLPI service desk + inventory
-#  on the Linux SPIDERMAN VM.
+#  on the Linux SPIDERMAN VM, with cybersecurity-minded access control.
 #
 #  Optional, pick-and-choose (like the MakroNomad scenarios): deploy the base
 #  lab first (make azure), then:
 #      make scenario-glpi INV=azure_generated.yml
 #
-#  Targets the 'glpi' inventory group (SSH), so it never touches the Windows
-#  domain hosts.
+#  GLPI is the IT-ops layer and is NOT part of the deliberately-vulnerable
+#  attack surface, so it is configured securely: admin login via a dedicated
+#  least-privilege AD account, the default demo accounts disabled, and a strong
+#  break-glass local account. Identity values live in vars/glpi-identity.yml.
 # =============================================================================
+
+# ---- Play 1: provision the GLPI admin identity in Active Directory ----------
+# Create the dedicated admin account + group on HYDRA-DC FIRST, so the LDAP sync
+# in play 2 imports it. Targets the Windows DC over WinRM.
+- name: Provision the GLPI admin identity in Active Directory
+  hosts: dc
+  gather_facts: false
+  vars_files:
+    - ../group_vars/all.yml
+    - vars/glpi-identity.yml
+  tasks:
+    - name: Create the GLPI Admins security group
+      microsoft.ad.group:
+        name: "{{ glpi_ad_admin_group }}"
+        scope: global
+        category: security
+        state: present
+
+    - name: Create the dedicated, least-privilege GLPI admin account
+      microsoft.ad.user:
+        identity: "{{ glpi_ad_admin_sam }}"
+        name: "{{ glpi_ad_admin_name }}"
+        display_name: "{{ glpi_ad_admin_name }}"
+        sam_account_name: "{{ glpi_ad_admin_sam }}"
+        upn: "{{ glpi_ad_admin_sam }}@{{ domain_name }}"
+        firstname: "GLPI"
+        surname: "Admin"
+        password: "{{ glpi_ad_admin_password }}"
+        password_never_expires: true
+        enabled: true
+        # Member of the GLPI Admins group only (plus the implicit Domain Users).
+        # NOT a Domain Admin — least privilege.
+        groups:
+          set:
+            - "{{ glpi_ad_admin_group }}"
+            - "Domain Users"
+        state: present
+
+# ---- Play 2: stand up GLPI + wire access control ---------------------------
 - name: Stand up the GLPI IT service desk
   hosts: glpi
   gather_facts: false
@@ -19,10 +60,11 @@
   # source of truth (domain_name, dc_ip, domain_users, ...).
   vars_files:
     - ../group_vars/all.yml
+    - vars/glpi-identity.yml
   roles:
     - glpi_server
 
-# ---- Deploy the GLPI Agent on the Windows hosts (asset inventory) -----------
+# ---- Play 3: deploy the GLPI Agent on the Windows hosts (asset inventory) ---
 # Runs after the server is up so the agents have somewhere to report. Targets
 # the Windows domain hosts over WinRM; the Linux GLPI server is excluded.
 - name: Deploy GLPI inventory agents on the Windows hosts

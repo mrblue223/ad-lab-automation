@@ -37,9 +37,10 @@ glpi_php_packages:
   - php-bz2
   - php-apcu
 
-# After install, GLPI's default super-admin is  glpi / glpi  — CHANGE IT on
-# first login (the UI nags you to). Other seeded accounts: tech/tech,
-# normal/normal, post-only/postonly.
+# After install GLPI seeds glpi/glpi + tech/normal/post-only. The access-control
+# step (glpi_configure_access.php) then secures this: a dedicated AD account gets
+# Super-Admin, 'glpi' becomes a strong break-glass account, and the demo accounts
+# are disabled. See ansible/playbooks/vars/glpi-identity.yml and documentation/glpi.md.
 
 # ---- Active Directory / LDAP integration -----------------------------------
 # Wire GLPI to the MARVEL.local domain so it imports the AD users (fcastle,

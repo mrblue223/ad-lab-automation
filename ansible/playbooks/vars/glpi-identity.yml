@@ -1,0 +1,16 @@
+---
+# =============================================================================
+#  GLPI admin identity (IT-ops layer, out of scope of the vulnerable domain).
+#  Shared by the DC play (creates the AD account) and the glpi_server role
+#  (grants it Super-Admin in GLPI). Change these before any real exposure.
+# =============================================================================
+# Dedicated, least-privilege AD account used to administer GLPI. NOT a Domain
+# Admin, NOT one of the deliberately-weak lab users.
+glpi_ad_admin_sam: "glpiadmin"
+glpi_ad_admin_name: "GLPI Admin"
+glpi_ad_admin_group: "GLPI Admins"
+glpi_ad_admin_password: "GLPIadm!n-2026-ChangeMe"
+
+# Break-glass LOCAL GLPI super-admin: strong, unique, kept active so you can get
+# in even when AD/LDAP is unreachable. Not the default glpi/glpi.
+glpi_breakglass_password: "GLPIbr3ak-Gl@ss-2026-ChangeMe"

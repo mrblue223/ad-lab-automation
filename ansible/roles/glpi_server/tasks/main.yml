@@ -237,6 +237,45 @@
         path: /tmp/glpi_create_ldap.php
         state: absent
 
+# ---- Cybersecurity-minded access control (IT-ops layer, out of scope) -------
+# GLPI is NOT part of the deliberately-vulnerable attack surface, so it is
+# configured securely: admin login via the dedicated least-privilege AD account
+# (imported above), a strong break-glass local account, and the default demo
+# accounts disabled. Runs after the LDAP import so the AD admin exists in GLPI.
+- name: Configure GLPI access control (AD Super-Admin, break-glass, disable demo accounts)
+  when: glpi_ldap_enabled | bool
+  block:
+    - name: Render the access-config script (holds the break-glass password)
+      become: true
+      ansible.builtin.template:
+        src: glpi_configure_access.php.j2
+        dest: /tmp/glpi_configure_access.php
+        owner: www-data
+        group: www-data
+        mode: "0600"
+      no_log: true
+
+    - name: Apply the GLPI access configuration
+      become: true
+      become_user: www-data
+      ansible.builtin.command: php /tmp/glpi_configure_access.php
+      args:
+        chdir: "{{ glpi_webroot }}"
+      environment:
+        HOME: /tmp
+      register: glpi_access_cfg
+      changed_when: "'CHANGED' in glpi_access_cfg.stdout"
+
+    - name: Show the access-config result
+      ansible.builtin.debug:
+        msg: "{{ glpi_access_cfg.stdout | default('') }}"
+  always:
+    - name: Remove the access-config script (it contains the break-glass password)
+      become: true
+      ansible.builtin.file:
+        path: /tmp/glpi_configure_access.php
+        state: absent
+
 # ---- Post-install hardening (GLPI's own security checklist) ----------------
 - name: Remove the web installer (GLPI flags it as a risk once installed)
   become: true
@@ -248,5 +287,6 @@
   ansible.builtin.debug:
     msg:
       - "GLPI is up at:  http://{{ ansible_host | default(inventory_hostname) }}/"
-      - "First login:    glpi / glpi   (CHANGE IT immediately — UI will nag you)"
-      - "Other seeded accounts: tech/tech, normal/normal, post-only/postonly"
+      - "Admin login: {{ glpi_ad_admin_sam | default('glpiadmin') }} via AD (Login source = {{ domain_name | default('MARVEL.local') }})"
+      - "Break-glass: local glpi account with the strong glpi_breakglass_password (Login source = Internal database)"
+      - "Default demo accounts (tech/normal/post-only) are disabled by the access-control step"

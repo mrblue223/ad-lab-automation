@@ -18,8 +18,19 @@ services:
       # :Z relabels the bind mounts for SELinux (Rocky/RHEL enforcing) so the
       # container can read them. Without it you get "permission denied" on the
       # certs regardless of chmod.
-      - ./config/vault.hcl:/vault/config/vault.hcl:ro,Z
-      - ./tls:/vault/tls:ro,Z
+      # Long syntax with create_host_path: false - if gen-tls.sh hasn't run, fail
+      # loudly instead of letting dockerd create an empty root-owned ./tls (which
+      # then blocks gen-tls.sh from writing the certs).
+      - type: bind
+        source: ./config/vault.hcl
+        target: /vault/config/vault.hcl
+        read_only: true
+        bind: { selinux: Z, create_host_path: false }
+      - type: bind
+        source: ./tls
+        target: /vault/tls
+        read_only: true
+        bind: { selinux: Z, create_host_path: false }
       - vault-data:/vault/data
     environment:
       - VAULT_ADDR=https://127.0.0.1:8200

@@ -12,6 +12,16 @@ DAYS="${TLS_DAYS:-3650}"
 # SANs for the Vault server cert: loopback + the compose service name.
 SRV_CN="vault"
 
+# If dockerd ever bind-mounted ./tls before it existed, it left an EMPTY
+# root-owned dir we can't write into. We own the parent, so drop it and recreate.
+if [[ -d "$TLS" && ! -w "$TLS" ]]; then
+  if rmdir "$TLS" 2>/dev/null; then
+    echo "Removed stale root-owned empty $TLS (docker-created mount point)."
+  else
+    echo "ERROR: $TLS is not writable and not empty - fix ownership (sudo chown -R \$USER $TLS)." >&2
+    exit 1
+  fi
+fi
 mkdir -p "$TLS"; chmod 755 "$TLS"
 if [[ -f "$TLS/ca.crt" && -f "$TLS/vault-server.crt" && -f "$TLS/vault-client.crt" ]]; then
   echo "TLS material already present in $TLS - leaving it."

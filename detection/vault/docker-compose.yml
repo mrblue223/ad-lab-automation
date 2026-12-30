@@ -15,8 +15,11 @@ services:
     ports:
       - "127.0.0.1:8200:8200"      # loopback only; never the LAN/Internet
     volumes:
-      - ./config/vault.hcl:/vault/config/vault.hcl:ro
-      - ./tls:/vault/tls:ro
+      # :Z relabels the bind mounts for SELinux (Rocky/RHEL enforcing) so the
+      # container can read them. Without it you get "permission denied" on the
+      # certs regardless of chmod.
+      - ./config/vault.hcl:/vault/config/vault.hcl:ro,Z
+      - ./tls:/vault/tls:ro,Z
       - vault-data:/vault/data
     environment:
       - VAULT_ADDR=https://127.0.0.1:8200

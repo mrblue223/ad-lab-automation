@@ -12,7 +12,7 @@ DAYS="${TLS_DAYS:-3650}"
 # SANs for the Vault server cert: loopback + the compose service name.
 SRV_CN="vault"
 
-mkdir -p "$TLS"; chmod 700 "$TLS"
+mkdir -p "$TLS"; chmod 755 "$TLS"
 if [[ -f "$TLS/ca.crt" && -f "$TLS/vault-server.crt" && -f "$TLS/vault-client.crt" ]]; then
   echo "TLS material already present in $TLS - leaving it."
   exit 0
@@ -54,9 +54,11 @@ openssl x509 -req -in "$TLS/vault-client.csr" -CA "$TLS/ca.crt" -CAkey "$TLS/ca.
   -out "$TLS/vault-client.crt" 2>/dev/null
 
 rm -f "$TLS"/*.csr "$TLS"/*.ext "$TLS"/*.srl
-# Vault runs as uid 100 (vault) in the container; make the key readable to it.
-chmod 644 "$TLS"/*.crt
-chmod 640 "$TLS"/vault-server.key 2>/dev/null || true
-chmod 600 "$TLS"/ca.key "$TLS"/vault-client.key
+# The Vault container (uid 100) and the mTLS client both read these. Keep the
+# dir traversable and the server/client material readable; SELinux relabel is
+# handled by the compose ':Z' mount flag. CA private key stays host-only.
+chmod 755 "$TLS"
+chmod 644 "$TLS"/*.crt "$TLS"/vault-server.key "$TLS"/vault-client.key
+chmod 600 "$TLS"/ca.key
 echo "Done. CA fingerprint:"
 openssl x509 -in "$TLS/ca.crt" -noout -fingerprint -sha256 | sed 's/^/  /'

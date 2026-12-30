@@ -25,15 +25,15 @@ vx() {
     ${VAULT_TOKEN:+-e VAULT_TOKEN=$VAULT_TOKEN} \
     "$C" vault "$@"
 }
-# tiny JSON reader (no jq dependency)
-jget() { python3 - "$@" <<'PY'
+# tiny JSON reader (no jq dependency). Uses -c, NOT a heredoc: `python3 - <<PY`
+# makes the heredoc python's stdin, so the piped JSON would never be read.
+jget() { python3 -c '
 import sys, json
 d = json.load(sys.stdin)
 for k in sys.argv[1:]:
     d = d[int(k)] if isinstance(d, list) else d[k]
 print(str(d).lower() if isinstance(d, bool) else d)
-PY
-}
+' "$@"; }
 gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }
 
 # ---- wait for the Vault API to answer ---------------------------------------

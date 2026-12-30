@@ -22,14 +22,14 @@ vx() {
     ${VAULT_TOKEN:+-e VAULT_TOKEN=$VAULT_TOKEN} \
     "$C" vault "$@"
 }
-jget() { python3 - "$@" <<'PY'
+# -c, NOT a heredoc: `python3 - <<PY` makes the heredoc stdin, so piped JSON is lost.
+jget() { python3 -c '
 import sys, json
 d = json.load(sys.stdin)
 for k in sys.argv[1:]:
     d = d[int(k)] if isinstance(d, list) else d[k]
 print(d)
-PY
-}
+' "$@"; }
 
 # AppRole login (mTLS carries the client cert; AppRole carries the app identity)
 TOKEN="$(vx write -format=json auth/approle/login \

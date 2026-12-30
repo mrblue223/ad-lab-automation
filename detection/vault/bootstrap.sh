@@ -34,6 +34,9 @@ for k in sys.argv[1:]:
     d = d[int(k)] if isinstance(d, list) else d[k]
 print(str(d).lower() if isinstance(d, bool) else d)
 ' "$@"; }
+# `vault status` exits 2 when sealed/uninitialised; under pipefail that would fail
+# any pipeline it feeds. Swallow the code - callers judge by the JSON instead.
+vstatus() { vx status -format=json 2>/dev/null || true; }
 gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }
 
 # ---- wait for the Vault API to answer ---------------------------------------
@@ -41,17 +44,22 @@ echo "Waiting for Vault to respond ..."
 # `vault status` exits 2 when sealed/uninitialised, so don't trust the exit code:
 # wait until it returns parseable JSON (i.e. the TLS listener really answered).
 for i in $(seq 1 30); do
-  if vx status -format=json 2>/dev/null | jget initialized >/dev/null 2>&1; then break; fi
+  if vstatus | jget initialized >/dev/null 2>&1; then break; fi
   sleep 2
   [ "$i" = 30 ] && { echo "Vault did not come up" >&2; exit 1; }
 done
 
 # ---- initialise (once) -------------------------------------------------------
-INITED="$(vx status -format=json 2>/dev/null | jget initialized || echo false)"
+INITED="$(vstatus | jget initialized 2>/dev/null || true)"
 if [[ "$INITED" != "true" ]]; then
+  # Never clobber an existing unseal key: it is the only copy.
+  [[ -s "$INIT_JSON" ]] && { echo "ERROR: Vault reports uninitialised but $INIT_JSON exists - refusing to overwrite. Inspect, or 'make destroy'." >&2; exit 1; }
   echo "Initialising Vault (1 key share - lab)..."
   umask 077
-  vx operator init -key-shares=1 -key-threshold=1 -format=json > "$INIT_JSON"
+  # Write to a temp file and move only on success, so a failed init leaves no
+  # empty/garbage init.json behind.
+  vx operator init -key-shares=1 -key-threshold=1 -format=json > "${INIT_JSON}.tmp"
+  mv "${INIT_JSON}.tmp" "$INIT_JSON"
   chmod 600 "$INIT_JSON"
 else
   echo "Vault already initialised."
@@ -62,8 +70,8 @@ UNSEAL_KEY="$(jget unseal_keys_b64 0 < "$INIT_JSON")"
 ROOT_TOKEN="$(jget root_token < "$INIT_JSON")"
 
 # ---- unseal ------------------------------------------------------------------
-SEALED="$(vx status -format=json 2>/dev/null | jget sealed || echo true)"
-if [[ "$SEALED" == "true" ]]; then
+SEALED="$(vstatus | jget sealed 2>/dev/null || true)"
+if [[ "$SEALED" != "false" ]]; then
   echo "Unsealing ..."
   vx operator unseal "$UNSEAL_KEY" >/dev/null
 fi

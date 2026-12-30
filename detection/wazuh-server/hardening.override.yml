@@ -33,15 +33,20 @@ services:
     mem_limit: 1200m
     ulimits:
       nofile: { soft: 655360, hard: 655360 }
-    ports:
-      # 1514 = agent events, 1515 = enrollment. Bind to the Rocky box LAN IP
-      # (SERVER_LAN_IP), NOT 0.0.0.0, and firewall to the lab subnet (see README).
-      - "${SERVER_LAN_IP:-0.0.0.0}:1514:1514"
-      - "${SERVER_LAN_IP:-0.0.0.0}:1515:1515"
+    # !override REPLACES upstream's port list. Without it compose APPENDS, so
+    # upstream's 0.0.0.0:1514 collides with ours ("address already in use") and
+    # 55000 / 514 stay published on every interface.
+    ports: !override
+      # 1514 = agent events, 1515 = enrollment: tailnet IP only (SERVER_LAN_IP).
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP unset}:1514:1514"
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP unset}:1515:1515"
+      # Wazuh API: loopback only (dashboard reaches it over the compose network).
+      # Upstream's 514/udp syslog listener is intentionally not published.
+      - "127.0.0.1:55000:55000"
     volumes:
       # Tuned detection content, mounted read-only (absolute paths via BLUE_TEAM_DIR).
-      - ${BLUE_TEAM_DIR}/config/custom-rules/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
-      - ${BLUE_TEAM_DIR}/config/custom-decoders/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
+      - ${BLUE_TEAM_DIR}/config/custom-rules/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro,Z
+      - ${BLUE_TEAM_DIR}/config/custom-decoders/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro,Z
 
   wazuh.indexer:
     restart: unless-stopped
@@ -52,6 +57,9 @@ services:
     environment:
       - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
     mem_limit: 2g
+    # Upstream publishes 9200 on 0.0.0.0; keep the indexer API on loopback.
+    ports: !override
+      - "127.0.0.1:9200:9200"
     ulimits:
       memlock: { soft: -1, hard: -1 }
       nofile: { soft: 65536, hard: 65536 }
@@ -65,7 +73,7 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 700m
-    ports:
+    ports: !override
       # HARDENING: bind the web UI to loopback only. Reach it over Twingate (ZTNA)
       # or an SSH tunnel; it is NEVER published to the LAN/Internet.
       - "${DASHBOARD_BIND:-127.0.0.1}:443:5601"

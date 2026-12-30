@@ -35,8 +35,10 @@ services:
     environment:
       - VAULT_ADDR=https://127.0.0.1:8200
     healthcheck:
-      # 501 = not initialized, 503 = sealed, 200 = ready. Any HTTP reply = up.
-      test: ["CMD", "vault", "status", "-tls-skip-verify"]
+      # mTLS is required, so present the client cert (without it every probe is a
+      # TLS failure -> "unhealthy"). vault status: 0 = unsealed, 2 = sealed/uninit,
+      # 1 = unreachable. Healthy = listener answers (bootstrap handles unsealing).
+      test: ["CMD-SHELL", "vault status -ca-cert=/vault/tls/ca.crt -client-cert=/vault/tls/vault-client.crt -client-key=/vault/tls/vault-client.key >/dev/null 2>&1; [ $$? -ne 1 ]"]
       interval: 10s
       timeout: 5s
       retries: 12

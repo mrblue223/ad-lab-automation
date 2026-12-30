@@ -1,0 +1,26 @@
+<!--
+  Custom decoders for the MARVEL.local lab.
+
+  Windows Security / System events (windows_eventchannel) and Sysmon events are
+  already decoded by Wazuh's built-in decoders (0590-windows_decoders.xml etc.),
+  so the rules in local_rules.xml match pre-decoded win.* fields directly and
+  need NO custom decoder here.
+
+  This file exists as the place to add decoders if/when you forward a log source
+  Wazuh does not natively parse (e.g. a custom attack-script audit log, or Zeek
+  notice.log if you later add a network sensor for LLMNR/relay visibility).
+
+  Example (left commented - enable only when you add that source):
+
+  <decoder name="marvel-attack-runner">
+    <prematch>^MARVEL-ATTACK\|</prematch>
+  </decoder>
+  <decoder name="marvel-attack-runner-fields">
+    <parent>marvel-attack-runner</parent>
+    <regex>^MARVEL-ATTACK\|(\S+)\|(\S+)\|(.+)$</regex>
+    <order>technique,host,detail</order>
+  </decoder>
+-->
+<decoder name="marvel_placeholder">
+  <prematch>^MARVEL-LAB-NEVER-MATCHES-SENTINEL\|</prematch>
+</decoder>

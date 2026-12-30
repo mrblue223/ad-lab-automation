@@ -1,0 +1,8 @@
+---
+# Collections needed by the wazuh_agent role. Install with:
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.windows
+    version: ">=2.3.0"
+  - name: community.windows
+    version: ">=2.3.0"

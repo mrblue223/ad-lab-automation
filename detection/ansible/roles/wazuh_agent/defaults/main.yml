@@ -1,0 +1,28 @@
+---
+# wazuh_agent role defaults (role-prefixed per ansible-lint convention).
+# Override wazuh_agent_manager_ip and wazuh_agent_enroll_password at the
+# playbook / extra-vars level (the password is pulled from Key Vault - never
+# hardcode it).
+
+wazuh_agent_version: "4.11.1"
+wazuh_agent_manager_ip: "192.168.1.80"          # Rocky server LAN IP
+wazuh_agent_group: "marvel-ad"                  # agent group -> can carry a shared agent.conf
+wazuh_agent_enroll_password: ""                 # REQUIRED at runtime (from AKV); fail-fast if empty
+
+# Wazuh Windows agent MSI (official packages host)
+wazuh_agent_msi_url: "https://packages.wazuh.com/4.x/windows/wazuh-agent-{{ wazuh_agent_version }}-1.msi"
+
+# Sysmon (Sysinternals). Swap for an internal mirror if you prefer reproducibility.
+wazuh_agent_sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+wazuh_agent_sysmon_install_dir: 'C:\\Program Files\\Sysmon'
+wazuh_agent_sysmon_config_dest: 'C:\\Program Files\\Sysmon\\sysmonconfig.xml'
+
+# Advanced audit subcategories to enable (feeds rules 100100-100112).
+# Kept to the subcategories the detections actually use - not "audit everything".
+wazuh_agent_audit_subcategories:
+  - { name: "Kerberos Service Ticket Operations", guid: "{0CCE9240-69AE-11D9-BED3-505054503030}" }
+  - { name: "Kerberos Authentication Service", guid: "{0CCE9242-69AE-11D9-BED3-505054503030}" }
+  - { name: "Directory Service Access", guid: "{0CCE923B-69AE-11D9-BED3-505054503030}" }
+  - { name: "Logon", guid: "{0CCE9215-69AE-11D9-BED3-505054503030}" }
+  - { name: "Security Group Management", guid: "{0CCE9237-69AE-11D9-BED3-505054503030}" }
+  - { name: "Security System Extension", guid: "{0CCE9211-69AE-11D9-BED3-505054503030}" }

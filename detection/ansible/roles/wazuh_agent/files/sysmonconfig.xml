@@ -1,0 +1,111 @@
+<!--
+  Sysmon config for MARVEL.local lab endpoints - LEAN / HIGH-SIGNAL.
+
+  Philosophy: Sysmon's default (and the giant community configs) log far more
+  than this lab's detections need, which is exactly how you end up "blasted with
+  alerts". This config is INCLUDE-first: by default each event type logs nothing
+  unless a rule explicitly includes it. That keeps volume (and Wazuh index size
+  on your 16GB box) low while still feeding rules 100104/100105/100107.
+
+  Inspired by SwiftOnSecurity and Olaf Hartong's modular configs, trimmed to:
+    EID 1  ProcessCreate  - attack tooling + LOLBins
+    EID 3  NetworkConnect - only from suspicious processes (not everything)
+    EID 10 ProcessAccess  - LSASS access (Mimikatz) -> rule 100104
+    EID 11 FileCreate     - exec/script drops in temp/ADMIN$ -> lateral
+    EID 13 RegistryValue  - Defender tamper keys -> rule 100107
+    EID 17/18 PipeEvent   - PsExec / Cobalt named pipes -> lateral
+
+  schemaversion must match the installed Sysmon; 4.90 is safe for recent builds.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+
+  <EventFiltering>
+
+    <!-- ========== EID 1: Process creation ========== -->
+    <RuleGroup name="proc-create" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <!-- credential / AD attack tooling by image name -->
+        <Image condition="end with">mimikatz.exe</Image>
+        <Image condition="end with">rubeus.exe</Image>
+        <Image condition="end with">PSEXESVC.exe</Image>
+        <Image condition="end with">psexec.exe</Image>
+        <Image condition="end with">wce.exe</Image>
+        <Image condition="end with">procdump.exe</Image>
+        <Image condition="end with">ntdsutil.exe</Image>
+        <!-- LOLBins commonly abused; keep this list short on purpose -->
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\wmic.exe</Image>
+        <Image condition="end with">\vssadmin.exe</Image>
+        <!-- comsvcs.dll minidump of lsass -->
+        <CommandLine condition="contains">comsvcs.dll</CommandLine>
+        <CommandLine condition="contains all">lsass;MiniDump</CommandLine>
+        <!-- defender tamper from the command line -->
+        <CommandLine condition="contains">DisableRealtimeMonitoring</CommandLine>
+        <CommandLine condition="contains">Set-MpPreference</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- ========== EID 3: Network connect (scoped) ========== -->
+    <!-- Log network connections ONLY from processes that should rarely make
+         them; a blanket network log is the biggest noise source. -->
+    <RuleGroup name="net-connect" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\cmd.exe</Image>
+        <Image condition="end with">\mshta.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- ========== EID 10: Process access (LSASS) ========== -->
+    <RuleGroup name="lsass-access" groupRelation="and">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+    <!-- Exclude the known-good openers so Wazuh rule 100104 stays quiet -->
+    <RuleGroup name="lsass-access-exclude" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <SourceImage condition="end with">MsMpEng.exe</SourceImage>
+        <SourceImage condition="end with">wazuh-agent.exe</SourceImage>
+        <SourceImage condition="end with">\wininit.exe</SourceImage>
+        <SourceImage condition="end with">\csrss.exe</SourceImage>
+        <SourceImage condition="end with">\services.exe</SourceImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- ========== EID 11: File create (lateral drop zones) ========== -->
+    <RuleGroup name="file-create" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="contains">PSEXESVC</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- ========== EID 12/13: Registry (Defender tamper only) ========== -->
+    <RuleGroup name="reg-defender" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Windows Defender\DisableAntiSpyware</TargetObject>
+        <TargetObject condition="contains">\Windows Defender\DisableAntiVirus</TargetObject>
+        <TargetObject condition="contains">\Real-Time Protection\DisableRealtimeMonitoring</TargetObject>
+        <TargetObject condition="contains">\Real-Time Protection\DisableBehaviorMonitoring</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- ========== EID 17/18: Named pipes (PsExec / C2) ========== -->
+    <RuleGroup name="pipe-events" groupRelation="or">
+      <PipeEvent onmatch="include">
+        <PipeName condition="contains">PSEXESVC</PipeName>
+        <PipeName condition="contains">paexec</PipeName>
+        <PipeName condition="contains">remcom</PipeName>
+        <PipeName condition="contains">\atsvc</PipeName>
+      </PipeEvent>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

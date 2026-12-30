@@ -1,0 +1,18 @@
+# Example inventory for the Wazuh agent deploy.
+# If you already have an inventory in ad-lab-automation that defines these hosts,
+# just reuse it and add a [windows] group alias - don't duplicate connection vars.
+#
+# Copy to hosts.ini and fill in IPs/creds (or point at your existing inventory).
+
+[windows]
+HYDRA-DC      ansible_host=10.0.2.10
+THEPUNISHER   ansible_host=10.0.2.11
+SPIDERMAN     ansible_host=10.0.2.12
+
+[windows:vars]
+ansible_connection=winrm
+ansible_user=Administrator
+ansible_password=CHANGEME            # better: pass via --extra-vars or a vault
+ansible_winrm_transport=ntlm
+ansible_winrm_server_cert_validation=ignore   # lab only
+ansible_port=5985

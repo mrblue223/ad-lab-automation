@@ -1,0 +1,15 @@
+---
+# Deploy the Wazuh detection layer (Sysmon + audit policy + agent) to the
+# MARVEL.local Windows hosts. The AD lab itself is built by your existing
+# ad-lab-automation playbooks; this runs AFTER the domain is up.
+#
+# Enrollment password comes from the environment (exported from Key Vault by
+# `make deploy-agents`), so it never lands on the command line or in logs.
+- name: MARVEL.local - deploy Wazuh detection to endpoints
+  hosts: windows
+  gather_facts: false
+  vars:
+    wazuh_agent_manager_ip: "{{ lookup('env', 'SERVER_LAN_IP') | default('192.168.1.80', true) }}"
+    wazuh_agent_enroll_password: "{{ lookup('env', 'WAZUH_ENROLLMENT_PASSWORD') }}"
+  roles:
+    - wazuh_agent

@@ -1,0 +1,220 @@
+<!--
+  MARVEL.local AD Lab - Custom Detection Rules
+  ============================================
+  Tuned, high-signal rules mapped to MITRE ATT&CK, targeted at the specific
+  attacks this lab enables (Kerberoasting, AS-REP, DCSync, LSASS dumping,
+  PtH, PsExec lateral movement, Defender tampering, LLMNR/NBT-NS poisoning).
+
+  TUNING PHILOSOPHY (so you are not blasted with alerts):
+    * "Baseline" rules sit at level 0-3: they decode/tag the raw event but do
+      NOT raise an operator alert on their own.
+    * "Signature" rules fire at level 10-14 ONLY when the composite condition
+      is met (e.g. N RC4 tickets in 60s, not every single ticket).
+    * Machine accounts (trailing $), krbtgt, and Domain Controllers are excluded
+      wherever they are legitimate actors, because they are the #1 false-positive
+      source for these events.
+    * <options>no_full_log</options> keeps the alert payload lean.
+    * Rule IDs 100100-100199 are reserved for this lab (100000-120000 is the
+      user range; nothing here collides with Wazuh's shipped ruleset).
+
+  Field reference: Windows events arrive via windows_eventchannel and are
+  pre-decoded by Wazuh. Match on win.system.eventID and win.eventdata.<field>.
+  Sysmon events arrive under group sysmon_event<N> (one group per Sysmon EID).
+
+  Ticket encryption types (win.eventdata.ticketEncryptionType):
+    0x17 = RC4-HMAC   0x12 = AES256   0x11 = AES128
+  RC4 ticket requests are the classic Kerberoasting / downgrade signal.
+-->
+<group name="marvel_ad,attack,">
+
+  <!-- =====================================================================
+       T1558.003  KERBEROASTING
+       4769 = Kerberos service ticket requested.
+       Baseline tags an RC4 ticket for a *user* SPN (service accounts), then a
+       frequency rule fires only on a burst (tool sweeping every SPN).
+       ===================================================================== -->
+  <rule id="100100" level="3">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <!-- exclude machine accounts (TARGET$), krbtgt, and anonymous -->
+    <field name="win.eventdata.serviceName" negate="yes">\$$|^krbtgt$</field>
+    <field name="win.eventdata.status">^0x0$</field>
+    <description>Kerberos RC4 service ticket requested for SPN $(win.eventdata.serviceName) by $(win.eventdata.targetUserName) [baseline]</description>
+    <mitre><id>T1558.003</id></mitre>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="100101" level="12" frequency="6" timeframe="45">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Kerberoasting: 6+ RC4 service tickets requested from $(win.eventdata.ipAddress) in 45s (SPN sweep)</description>
+    <mitre><id>T1558.003</id></mitre>
+    <group>kerberoasting,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1558.004  AS-REP ROASTING
+       4768 = Kerberos TGT requested. preAuthType 0 == pre-auth NOT required,
+       which is the roastable condition. RC4 TGT makes it crackable.
+       This is rare in a healthy domain, so a single hit is alert-worthy.
+       ===================================================================== -->
+  <rule id="100102" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <field name="win.eventdata.targetUserName" negate="yes">\$$</field>
+    <description>AS-REP Roasting: TGT requested without pre-auth for $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1558.004</id></mitre>
+    <group>asrep_roasting,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1003.006  DCSync
+       4662 = operation on a directory object. The replication extended-right
+       GUIDs below are what mimikatz/secretsdump request. A real DC replicating
+       uses a machine account (DC$), so we exclude trailing-$ accounts: a USER
+       requesting replication rights is the attack.
+         1131f6aa-... = DS-Replication-Get-Changes
+         1131f6ad-... = DS-Replication-Get-Changes-All
+       ===================================================================== -->
+  <rule id="100103" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties">1131f6aa-9c07-11d1-f79f-00c04fc2dcd2|1131f6ad-9c07-11d1-f79f-00c04fc2dcd2</field>
+    <field name="win.eventdata.subjectUserName" negate="yes">\$$</field>
+    <description>DCSync: directory replication rights used by non-machine account $(win.eventdata.subjectUserName) (credential theft)</description>
+    <mitre><id>T1003.006</id></mitre>
+    <group>dcsync,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1003.001  LSASS memory access (Mimikatz / comsvcs minidump)
+       Sysmon EID 10 = ProcessAccess. Alert when a process opens lsass.exe with
+       high-risk access masks and the caller is not a known-good AV/EDR image.
+       GrantedAccess 0x1010 / 0x1410 / 0x143a are the classic credential-dump
+       masks. Known-good source images are excluded to kill the noise.
+       ===================================================================== -->
+  <rule id="100104" level="13">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage">lsass\.exe$</field>
+    <field name="win.eventdata.grantedAccess">0x1010$|0x1410$|0x143a$|0x1438$|0x1fffff$</field>
+    <field name="win.eventdata.sourceImage" negate="yes">MsMpEng\.exe$|MpDefenderCoreService\.exe$|wazuh-agent\.exe$|csrss\.exe$|wininit\.exe$</field>
+    <description>LSASS credential access: $(win.eventdata.sourceImage) opened lsass with mask $(win.eventdata.grantedAccess)</description>
+    <mitre><id>T1003.001</id></mitre>
+    <group>credential_dumping,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1021.002 / T1569.002  PsExec-style service lateral movement
+       7045 = a service was installed on the system. PsExec/NetExec drop a
+       transient service with a randomised or PSEXESVC-like name and a path in
+       ADMIN$ / temp. We alert on service installs whose binary path smells
+       like remote exec.
+       ===================================================================== -->
+  <rule id="100105" level="12">
+    <if_group>windows_system</if_group>
+    <field name="win.system.eventID">^7045$</field>
+    <field name="win.eventdata.imagePath">PSEXESVC|\\\\127\.0\.0\.1\\|\\ADMIN\$\\|\\Windows\\[a-zA-Z0-9]{8}\.exe|%SystemRoot%\\[a-zA-Z0-9]{8}\.exe</field>
+    <description>Lateral movement: suspicious service $(win.eventdata.serviceName) installed, path $(win.eventdata.imagePath)</description>
+    <mitre><id>T1021.002</id><id>T1569.002</id></mitre>
+    <group>lateral_movement,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1562.001  Impair Defenses: disable/tamper Microsoft Defender
+       This lab disables Defender via GPO, so this WILL fire on build - that is
+       expected and is itself a useful detection to demonstrate. Covers the
+       Defender operational event (5001) and the registry tamper via Sysmon 13.
+       ===================================================================== -->
+  <rule id="100106" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^5001$|^5101$</field>
+    <description>Defender real-time / anti-malware protection disabled (T1562.001)</description>
+    <mitre><id>T1562.001</id></mitre>
+    <group>defense_evasion,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="100107" level="10">
+    <if_group>sysmon_event_13</if_group>
+    <field name="win.eventdata.targetObject">\\Windows Defender\\(DisableAntiSpyware|DisableAntiVirus)$|\\Real-Time Protection\\DisableRealtimeMonitoring$</field>
+    <field name="win.eventdata.details">^DWORD \(0x00000001\)$</field>
+    <description>Defender disabled via registry: $(win.eventdata.targetObject) set by $(win.eventdata.image)</description>
+    <mitre><id>T1562.001</id></mitre>
+    <group>defense_evasion,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1557.001  LLMNR/NBT-NS poisoning (Responder) + NTLM relay surface
+       Pure poisoning is network-layer and best seen by Zeek/Suricata (noted in
+       the matrix as a future sensor). From Windows logs, the observable signal
+       is a burst of NTLM authentications landing where Kerberos is normal.
+       Baseline tags NTLM logons; frequency rule fires on a burst from one host.
+       ===================================================================== -->
+  <rule id="100108" level="3">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <field name="win.eventdata.authenticationPackageName">^NTLM$</field>
+    <field name="win.eventdata.ipAddress" negate="yes">^-$|^127\.0\.0\.1$|^::1$</field>
+    <description>NTLM network logon for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress) [baseline]</description>
+    <mitre><id>T1557.001</id></mitre>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="100109" level="11" frequency="8" timeframe="30">
+    <if_matched_sid>100108</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Possible NTLM relay / poisoning: 8+ NTLM network logons from $(win.eventdata.ipAddress) in 30s</description>
+    <mitre><id>T1557.001</id><id>T1550.002</id></mitre>
+    <group>ntlm_relay,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1110  Password spraying / brute force at the DC
+       4625 = failed logon. A spray is one source hitting many accounts, so we
+       key the frequency rule on the SOURCE host across DIFFERENT users.
+       ===================================================================== -->
+  <rule id="100110" level="4">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4625$</field>
+    <field name="win.eventdata.ipAddress" negate="yes">^-$</field>
+    <description>Failed logon for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress) [baseline]</description>
+    <mitre><id>T1110</id></mitre>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="100111" level="10" frequency="10" timeframe="60">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Password spraying: 10+ failed logons from $(win.eventdata.ipAddress) in 60s</description>
+    <mitre><id>T1110.003</id></mitre>
+    <group>brute_force,</group>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- =====================================================================
+       T1136.001 / T1098  Suspicious privileged group change
+       4728/4732/4756 = member added to a security-enabled group. Alert when
+       the target group is a high-value one (Domain Admins, Enterprise Admins,
+       GRP-IT - the over-privileged nested group in this lab).
+       ===================================================================== -->
+  <rule id="100112" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
+    <field name="win.eventdata.targetUserName">Domain Admins|Enterprise Admins|Administrators|GRP-IT</field>
+    <description>Privileged group change: $(win.eventdata.memberName) added to $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1098</id></mitre>
+    <group>privilege_escalation,</group>
+    <options>no_full_log</options>
+  </rule>
+
+</group>

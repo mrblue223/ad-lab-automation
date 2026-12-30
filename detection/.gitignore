@@ -1,0 +1,21 @@
+# Secrets - the real .env is generated from Azure Key Vault, never committed
+wazuh-server/.env
+**/.env
+!**/.env.example
+
+# Upstream wazuh-docker is cloned at a pinned tag by setup-wazuh.sh, not vendored
+wazuh-server/upstream/
+
+# Generated TLS material (if any lands outside upstream/)
+*.pem
+*.key
+*.crt
+!**/*.example
+
+# Ansible local inventory (copy of the .example with real creds)
+ansible/inventory/hosts.ini
+
+# Python/editor noise
+__pycache__/
+*.pyc
+.DS_Store

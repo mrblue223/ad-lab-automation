@@ -5,7 +5,7 @@
 # hardcode it).
 
 wazuh_agent_version: "4.11.1"
-wazuh_agent_manager_ip: "100.120.206.119"          # Rocky server LAN IP
+wazuh_agent_manager_ip: "100.71.229.86"          # Rocky server LAN IP
 wazuh_agent_group: "marvel-ad"                  # agent group -> can carry a shared agent.conf
 wazuh_agent_enroll_password: ""                 # REQUIRED at runtime (from AKV); fail-fast if empty
 

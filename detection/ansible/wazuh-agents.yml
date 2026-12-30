@@ -9,7 +9,7 @@
   hosts: windows
   gather_facts: false
   vars:
-    wazuh_agent_manager_ip: "{{ lookup('env', 'SERVER_LAN_IP') | default('100.120.206.119', true) }}"
+    wazuh_agent_manager_ip: "{{ lookup('env', 'SERVER_LAN_IP') | default('100.71.229.86', true) }}"
     wazuh_agent_enroll_password: "{{ lookup('env', 'WAZUH_ENROLLMENT_PASSWORD') }}"
   roles:
     - wazuh_agent

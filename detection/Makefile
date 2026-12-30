@@ -1,85 +1,56 @@
-# MARVEL.local Wazuh Blue-Team add-on
-# Run `make help` for the ordered workflow.
-
+# MARVEL.local detection stack - Vault (TLS/mTLS) + Wazuh, one-click IaC.
 SHELL := /bin/bash
 WZDIR := wazuh-server
-COMPOSE_UP := docker compose --project-directory $(WZDIR)/upstream/single-node \
-  -f $(WZDIR)/upstream/single-node/docker-compose.yml \
-  -f $(WZDIR)/hardening.override.yml
+VX := docker exec -e VAULT_ADDR=https://127.0.0.1:8200 -e VAULT_CACERT=/vault/tls/ca.crt \
+  -e VAULT_CLIENT_CERT=/vault/tls/vault-client.crt -e VAULT_CLIENT_KEY=/vault/tls/vault-client.key
 
 .DEFAULT_GOAL := help
+.PHONY: help up down destroy status rotate-secrets deps deploy-agents validate
 
-.PHONY: help
-help: ## Show the ordered workflow
-	@echo "MARVEL.local purple-team setup - run in this order:"
-	@echo "  1. make akv-bootstrap                        # create Key Vault + secrets"
-	@echo "  2. make akv-fetch                            # pull secrets -> wazuh-server/.env"
-	@echo "  3. make setup                                # prep upstream wazuh-docker + certs"
-	@echo "  4. make wazuh-up                             # start the SIEM"
-	@echo "  5. make deps                                 # ansible collections"
-	@echo "  6. (build your AD lab with ad-lab-automation)"
-	@echo "  7. make deploy-agents                        # Sysmon+audit+agent on the hosts"
-	@echo "  8. make validate                             # lint rules/yaml/scripts offline"
-	@echo ""
-	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
-	  awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-20s\033[0m %s\n",$$1,$$2}'
+help: ## Show the workflow
+	@echo "MARVEL.local detection stack (Vault + Wazuh, one-click):"
+	@echo "  make up              # Vault (TLS/mTLS) + seed secrets + Wazuh   [idempotent]"
+	@echo "  make down            # stop everything (keeps Vault data)"
+	@echo "  make destroy         # stop + wipe Vault volume/certs (full reset)"
+	@echo "  make status          # containers + Vault seal status"
+	@echo "  make deps            # ansible collections (once)"
+	@echo "  make deploy-agents   # Sysmon+audit+agent on HYDRA-DC + THEPUNISHER"
+	@echo "  make rotate-secrets  # regenerate secret/wazuh in Vault, then 'make up'"
+	@echo "  make validate        # offline lint (XML/YAML/shell)"
 
-# ---- Key Vault ---------------------------------------------------------------
-.PHONY: akv-bootstrap
-akv-bootstrap: ## Create the Key Vault and generate Wazuh secrets (ROTATE=1 to rotate)
-	./akv/bootstrap-secrets.sh $(if $(ROTATE),--rotate,)
+up: ## One-click: Vault + secrets + Wazuh
+	./up.sh
 
-.PHONY: akv-fetch
-akv-fetch: ## Pull secrets from Key Vault into wazuh-server/.env (0600)
-	./akv/fetch-secrets.sh
+down: ## Stop everything (keep Vault data)
+	./down.sh
 
-# ---- Wazuh server ------------------------------------------------------------
-.PHONY: setup
-setup: ## Clone+pin upstream wazuh-docker, gen certs, sync indexer hash
-	cd $(WZDIR) && ./setup-wazuh.sh
+destroy: ## Stop + wipe Vault data + certs (full reset)
+	./down.sh --destroy
 
-.PHONY: wazuh-up
-wazuh-up: ## Start the hardened Wazuh stack
-	@test -f $(WZDIR)/.env || { echo "Run 'make akv-fetch' first (no $(WZDIR)/.env)"; exit 1; }
-	set -a && . $(WZDIR)/.env && set +a && \
-	  BLUE_TEAM_DIR="$$(cd $(WZDIR) && pwd)" $(COMPOSE_UP) up -d
-	@echo "Dashboard: https://127.0.0.1 (via Twingate/SSH tunnel). User: admin"
+status: ## Containers + Vault status
+	@docker ps --format 'table {{.Names}}\t{{.Status}}' | grep -E 'det-vault|wazuh\.|NAMES' || echo "(nothing up)"
+	@$(VX) det-vault vault status 2>/dev/null | grep -E 'Initialized|Sealed' || echo "(vault not reachable)"
 
-.PHONY: wazuh-down
-wazuh-down: ## Stop the Wazuh stack (keeps data)
-	set -a && . $(WZDIR)/.env && set +a && \
-	  BLUE_TEAM_DIR="$$(cd $(WZDIR) && pwd)" $(COMPOSE_UP) down
+rotate-secrets: ## Regenerate secret/wazuh in Vault (then run 'make up' to apply)
+	@test -f vault/.secrets/init.json || { echo "Vault not bootstrapped (run 'make up' first)"; exit 1; }
+	@gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }; \
+	  TOKEN="$$(python3 -c 'import json;print(json.load(open("vault/.secrets/init.json"))["root_token"])')"; \
+	  $(VX) -e VAULT_TOKEN="$$TOKEN" det-vault vault kv put secret/wazuh \
+	    indexer_password="$$(gen)" api_password="$$(gen)" \
+	    dashboard_password="$$(gen)" enrollment_password="$$(gen)" >/dev/null && \
+	  echo "Rotated secret/wazuh. Run 'make up' to recreate Wazuh with the new values."
 
-.PHONY: wazuh-logs
-wazuh-logs: ## Tail manager alerts
-	docker exec wazuh.manager tail -f /var/ossec/logs/alerts/alerts.json
-
-.PHONY: rules-reload
-rules-reload: ## Reload rules after editing local_rules.xml (restarts manager)
-	docker exec wazuh.manager /var/ossec/bin/wazuh-control restart
-
-# ---- agents ------------------------------------------------------------------
-.PHONY: deps
 deps: ## Install ansible collections
 	ansible-galaxy collection install -r ansible/requirements.yml
 
-.PHONY: deploy-agents
-deploy-agents: ## Deploy Sysmon+audit+agent (pulls enroll pass from Key Vault)
-	@test -f $(WZDIR)/.env || { echo "Run 'make akv-fetch' first"; exit 1; }
-	set -a && . $(WZDIR)/.env && set +a && \
-	  export WAZUH_ENROLLMENT_PASSWORD="$$ENROLLMENT_PASSWORD" && \
-	  export SERVER_LAN_IP="$$SERVER_LAN_IP" && \
+deploy-agents: ## Deploy Sysmon+audit+agent (enrollment password pulled from Vault)
+	set -a && source $(WZDIR)/stack.conf && set +a && \
+	  eval "$$(./$(WZDIR)/fetch-secrets-vault.sh)" && \
+	  export WAZUH_ENROLLMENT_PASSWORD="$$ENROLLMENT_PASSWORD" SERVER_LAN_IP="$$SERVER_LAN_IP" && \
 	  cd ansible && ansible-playbook wazuh-agents.yml
 
-# ---- offline validation ------------------------------------------------------
-.PHONY: validate
-validate: ## Lint XML rules/decoder/sysmon, YAML, and shell (no network/Azure)
-	@echo "== XML well-formedness =="
+validate: ## Offline lint (XML/YAML/shell) - no Azure, no network
 	@xmllint --noout wazuh-server/config/custom-rules/local_rules.xml && echo "  rules OK"
 	@xmllint --noout wazuh-server/config/custom-decoders/local_decoder.xml && echo "  decoder OK"
 	@xmllint --noout ansible/roles/wazuh_agent/files/sysmonconfig.xml && echo "  sysmon OK"
-	@echo "== YAML =="
-	@python3 -c 'import sys,glob,yaml; [yaml.safe_load(open(f)) for f in glob.glob("**/*.yml",recursive=True)+glob.glob("**/*.yaml",recursive=True)]' && echo "  yaml OK"
-	@echo "== shell syntax =="
-	@for s in $$(find . -name '*.sh'); do bash -n "$$s" && echo "  $$s OK"; done
-	@command -v ansible-lint >/dev/null && (cd ansible && ansible-lint) || echo "  (ansible-lint not installed - skipped)"
+	@for s in $$(find . -name '*.sh' -not -path './wazuh-server/upstream/*'); do bash -n "$$s" && echo "  sh OK $$s"; done

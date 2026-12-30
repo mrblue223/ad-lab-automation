@@ -1,0 +1,3 @@
+# Never commit Vault TLS keys, init keys, or AppRole creds.
+tls/
+.secrets/

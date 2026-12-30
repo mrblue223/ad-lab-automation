@@ -1,0 +1,31 @@
+# Vault - MARVEL detection stack secret store.
+# TLS/mTLS listener, file storage on a named volume, hardened container.
+# Published on loopback only; the host fetch script talks to it with a client cert.
+services:
+  vault:
+    image: hashicorp/vault:1.18
+    container_name: det-vault
+    restart: unless-stopped
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    cap_add:
+      - IPC_LOCK
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:8200:8200"      # loopback only; never the LAN/Internet
+    volumes:
+      - ./config/vault.hcl:/vault/config/vault.hcl:ro
+      - ./tls:/vault/tls:ro
+      - vault-data:/vault/data
+    environment:
+      - VAULT_ADDR=https://127.0.0.1:8200
+    healthcheck:
+      # 501 = not initialized, 503 = sealed, 200 = ready. Any HTTP reply = up.
+      test: ["CMD", "vault", "status", "-tls-skip-verify"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  vault-data:

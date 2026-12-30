@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# setup-wazuh.sh - prepare the official wazuh-docker single-node stack and wire
-# in our hardening + Key Vault secrets. Idempotent; run on the Rocky server.
+# setup-wazuh.sh - prepare the official wazuh-docker single-node stack and sync
+# the indexer password hash. Secrets come from the ENVIRONMENT (injected from
+# Vault by up.sh); nothing is read from a plaintext .env. Idempotent.
 #
 # Steps:
-#   1. sanity-check .env (secrets must be present from AKV fetch)
+#   1. require secrets in the environment (from Vault via up.sh)
 #   2. clone upstream wazuh-docker at a pinned tag (if not already present)
 #   3. ensure host vm.max_map_count (OpenSearch requirement)
 #   4. generate the indexer/dashboard TLS certs via upstream's tool
@@ -19,14 +20,13 @@ WAZUH_DOCKER_TAG="${WAZUH_DOCKER_TAG:-v4.11.1}"
 UPSTREAM_DIR="upstream"
 SINGLE="${UPSTREAM_DIR}/single-node"
 
-# ---- 1. secrets present? ------------------------------------------------------
-[[ -f .env ]] || { echo "Missing .env - run ../akv/fetch-secrets.sh first" >&2; exit 1; }
-# shellcheck disable=SC1091
-set -a; source .env; set +a
-: "${INDEXER_PASSWORD:?INDEXER_PASSWORD empty - re-run fetch-secrets.sh}"
-: "${API_PASSWORD:?API_PASSWORD empty}"
-: "${DASHBOARD_PASSWORD:?DASHBOARD_PASSWORD empty}"
-: "${ENROLLMENT_PASSWORD:?ENROLLMENT_PASSWORD empty}"
+# ---- 1. secrets present in the environment? ----------------------------------
+# These are exported by up.sh after fetching them from Vault. Run via make up,
+# not standalone.
+: "${INDEXER_PASSWORD:?not in env - run make up, which fetches secrets from Vault}"
+: "${API_PASSWORD:?API_PASSWORD not in env}"
+: "${DASHBOARD_PASSWORD:?DASHBOARD_PASSWORD not in env}"
+: "${ENROLLMENT_PASSWORD:?ENROLLMENT_PASSWORD not in env}"
 
 command -v docker >/dev/null || { echo "docker not found" >&2; exit 1; }
 
@@ -57,8 +57,8 @@ fi
 
 # ---- 5. sync indexer admin hash to INDEXER_PASSWORD --------------------------
 # Upstream ships internal_users.yml with a hash for the default password. We
-# replace the 'admin' hash with a bcrypt hash of OUR Key Vault password so the
-# env password and the indexer security config agree.
+# replace the 'admin' hash with a bcrypt hash of OUR Vault password so the env
+# password and the indexer security config agree.
 IU="${SINGLE}/config/wazuh_indexer/internal_users.yml"
 if [[ -f "$IU" ]]; then
   echo "Hashing INDEXER_PASSWORD for the indexer 'admin' user ..."
@@ -67,12 +67,10 @@ if [[ -f "$IU" ]]; then
           2>/dev/null | tail -n1 | tr -d '\r')"
   if [[ -n "$HASH" ]]; then
     cp "$IU" "${IU}.bak.$(date +%s)"
-    # Replace the hash on the line immediately following 'admin:' ... 'hash:'.
     python3 - "$IU" "$HASH" <<'PY'
 import sys, re
 path, newhash = sys.argv[1], sys.argv[2]
 txt = open(path).read()
-# admin: \n   hash: "..."   -> swap the hash value in the admin block only
 txt = re.sub(r'(admin:\s*\n(?:\s+.*\n)*?\s*hash:\s*)"[^"]*"',
              r'\1"%s"' % newhash, txt, count=1)
 open(path, 'w').write(txt)
@@ -84,4 +82,4 @@ PY
 fi
 
 echo
-echo "Setup complete. Bring the stack up with:  make wazuh-up"
+echo "Setup complete."

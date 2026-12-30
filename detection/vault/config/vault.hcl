@@ -5,8 +5,11 @@
 ui = false
 disable_mlock = true
 
+# /vault/file (not /vault/data): the image entrypoint chowns /vault/file to the
+# vault user (uid 100) on every start. A volume at /vault/data stays root-owned
+# and init fails with "mkdir /vault/data/core: permission denied".
 storage "file" {
-  path = "/vault/data"
+  path = "/vault/file"
 }
 
 listener "tcp" {

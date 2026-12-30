@@ -31,7 +31,7 @@ services:
         target: /vault/tls
         read_only: true
         bind: { selinux: Z, create_host_path: false }
-      - vault-data:/vault/data
+      - vault-data:/vault/file      # entrypoint chowns this to vault:vault
     environment:
       - VAULT_ADDR=https://127.0.0.1:8200
     healthcheck:

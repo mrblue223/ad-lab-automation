@@ -38,8 +38,10 @@ gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }
 
 # ---- wait for the Vault API to answer ---------------------------------------
 echo "Waiting for Vault to respond ..."
+# `vault status` exits 2 when sealed/uninitialised, so don't trust the exit code:
+# wait until it returns parseable JSON (i.e. the TLS listener really answered).
 for i in $(seq 1 30); do
-  if vx status -format=json >/dev/null 2>&1 || [ $? -eq 2 ]; then break; fi
+  if vx status -format=json 2>/dev/null | jget initialized >/dev/null 2>&1; then break; fi
   sleep 2
   [ "$i" = 30 ] && { echo "Vault did not come up" >&2; exit 1; }
 done

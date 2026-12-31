@@ -19,6 +19,10 @@
 
   Field reference: Windows events arrive via windows_eventchannel and are
   pre-decoded by Wazuh. Match on win.system.eventID and win.eventdata.<field>.
+  Regex engine: <field> defaults to OS_Regex, which has NO groups-with-|,
+  [classes] or {n} quantifiers (analysisd refuses to load the whole file:
+  "Syntax error on tag ..."). Use type="pcre2" for those. `make validate`
+  only checks XML well-formedness; run `make test-rules` for the real parser.
   Sysmon events arrive under group sysmon_event<N> (one group per Sysmon EID).
 
   Ticket encryption types (win.eventdata.ticketEncryptionType):
@@ -119,7 +123,7 @@
   <rule id="100105" level="12">
     <if_group>windows_system</if_group>
     <field name="win.system.eventID">^7045$</field>
-    <field name="win.eventdata.imagePath">PSEXESVC|\\\\127\.0\.0\.1\\|\\ADMIN\$\\|\\Windows\\[a-zA-Z0-9]{8}\.exe|%SystemRoot%\\[a-zA-Z0-9]{8}\.exe</field>
+    <field name="win.eventdata.imagePath" type="pcre2">(?i)PSEXESVC|\\\\127\.0\.0\.1\\|\\ADMIN\$\\|\\Windows\\[a-zA-Z0-9]{8}\.exe|%SystemRoot%\\[a-zA-Z0-9]{8}\.exe</field>
     <description>Lateral movement: suspicious service $(win.eventdata.serviceName) installed, path $(win.eventdata.imagePath)</description>
     <mitre><id>T1021.002</id><id>T1569.002</id></mitre>
     <group>lateral_movement,</group>
@@ -143,7 +147,7 @@
 
   <rule id="100107" level="10">
     <if_group>sysmon_event_13</if_group>
-    <field name="win.eventdata.targetObject">\\Windows Defender\\(DisableAntiSpyware|DisableAntiVirus)$|\\Real-Time Protection\\DisableRealtimeMonitoring$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Windows Defender\\(DisableAntiSpyware|DisableAntiVirus)$|\\Real-Time Protection\\DisableRealtimeMonitoring$</field>
     <field name="win.eventdata.details">^DWORD \(0x00000001\)$</field>
     <description>Defender disabled via registry: $(win.eventdata.targetObject) set by $(win.eventdata.image)</description>
     <mitre><id>T1562.001</id></mitre>

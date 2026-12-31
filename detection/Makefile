@@ -5,7 +5,7 @@ VX := docker exec -e VAULT_ADDR=https://127.0.0.1:8200 -e VAULT_CACERT=/vault/tl
   -e VAULT_CLIENT_CERT=/vault/tls/vault-client.crt -e VAULT_CLIENT_KEY=/vault/tls/vault-client.key
 
 .DEFAULT_GOAL := help
-.PHONY: help up down destroy status rotate-secrets deps deploy-agents validate
+.PHONY: help up down destroy status rotate-secrets deps deploy-agents validate test-rules
 
 help: ## Show the workflow
 	@echo "MARVEL.local detection stack (Vault + Wazuh, one-click):"
@@ -17,6 +17,7 @@ help: ## Show the workflow
 	@echo "  make deploy-agents   # Sysmon+audit+agent on HYDRA-DC + THEPUNISHER"
 	@echo "  make rotate-secrets  # regenerate secret/wazuh in Vault, then 'make up'"
 	@echo "  make validate        # offline lint (XML/YAML/shell)"
+	@echo "  make test-rules      # load rules/decoders with the real wazuh-analysisd -t"
 
 up: ## One-click: Vault + secrets + Wazuh
 	./up.sh
@@ -54,3 +55,13 @@ validate: ## Offline lint (XML/YAML/shell) - no Azure, no network
 	@xmllint --noout wazuh-server/config/custom-decoders/local_decoder.xml && echo "  decoder OK"
 	@xmllint --noout ansible/roles/wazuh_agent/files/sysmonconfig.xml && echo "  sysmon OK"
 	@for s in $$(find . -name '*.sh' -not -path './wazuh-server/upstream/*'); do bash -n "$$s" && echo "  sh OK $$s"; done
+
+WAZUH_IMG ?= wazuh/wazuh-manager:4.11.1
+test-rules: ## Parse custom rules/decoders with the real analysisd (xmllint can't catch regex errors)
+	@docker run --rm --entrypoint bash \
+	  -v "$(CURDIR)/wazuh-server/config/custom-rules/local_rules.xml:/tmp/local_rules.xml:ro,Z" \
+	  -v "$(CURDIR)/wazuh-server/config/custom-decoders/local_decoder.xml:/tmp/local_decoder.xml:ro,Z" \
+	  $(WAZUH_IMG) -c 'set -e; cp -a /var/ossec/data_tmp/permanent/var/ossec/etc/. /var/ossec/etc/; \
+	    cp /tmp/local_rules.xml /var/ossec/etc/rules/local_rules.xml; \
+	    cp /tmp/local_decoder.xml /var/ossec/etc/decoders/local_decoder.xml; \
+	    /var/ossec/bin/wazuh-analysisd -t' && echo "  rules + decoders load OK (wazuh-analysisd -t)"

@@ -84,6 +84,13 @@ Brought up with `make up`.
   runs the real `wazuh-analysisd -t`.
 - Wazuh API passwords need upper+lower+digit+symbol (`vault/genpass.sh`),
   otherwise the manager crash-loops with `Error 5007`.
+- Dashboard -> manager API password: upstream's bind-mounted
+  `config/wazuh_dashboard/wazuh.yml` hard-codes the DEMO password, and the image
+  only renders the API host from `API_PASSWORD` when host id 1513629884013 is
+  absent, so the UI showed the API "Offline" (401). The override's dashboard
+  `volumes: !override` drops that file and the `wazuh-dashboard-config` volume;
+  each recreate renders the host from the Vault env (rotation-safe). The old
+  `single-node_wazuh-dashboard-config` volume is now unused (it holds only the demo pw).
 - Indexer `internal_users.yml` is only read on first security-index init;
   `up.sh` step 6 pushes it with `securityadmin.sh` so rotations take effect.
 - Upstream Wazuh images have no Docker healthcheck: "healthy" = 0 restarts +

@@ -73,7 +73,8 @@ Brought up with `make up`.
   reads). Not caused by the containers; left alone because it's firewalld/host
   policy next to the Twingate/Tailscale path. Human decision.
 - Compose **appends** `ports:` across files: the override uses `ports: !override`
-  (1514/1515 on the tailnet IP only; 9200/55000/443 loopback; 514/udp not published).
+  (1514/1515 on the tailnet IP only; 9200/55000 loopback; dashboard 443 on
+  `DASHBOARD_BIND`=192.168.1.80; 514/udp not published).
 - **Never bind-mount into `/var/ossec/etc`** on the manager: the image only seeds
   the `wazuh_etc` volume when that dir is empty. Custom rules/decoders go under
   `/wazuh-config-mount/etc/...` (copied at start). After editing rules:
@@ -97,6 +98,12 @@ Brought up with `make up`.
 - `make up` completes and is idempotent. Vault: `Initialized true`, `Sealed false`,
   container healthy. Wazuh indexer (green), manager (all core daemons running,
   API 200, 1514/1515 on 100.71.229.86), dashboard (admin login 200). 0 restarts.
+- Dashboard is bound to **192.168.1.80:443** only (not loopback, not 100.x), for
+  the Twingate connector. The connector is a systemd unit on THIS host, in the
+  host netns, with no IP filtering, so it reaches 192.168.1.80 locally via `lo`
+  (trusted zone). No firewalld change was needed. Note: the `drop` zone on the LAN
+  NIC already opens `443/tcp` to ANY source, so LAN hosts can reach the login
+  page too. Scoping that is a human decision (pending).
 - `secret/wazuh` was rotated once to policy-compliant passwords.
 - Custom rules load cleanly (`make test-rules`); not yet confirmed to FIRE on
   real events: needs agents.

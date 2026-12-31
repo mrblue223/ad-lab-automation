@@ -165,7 +165,7 @@ engagement/                   # MakroNomad consulting deliverable (plan, finding
 scenarios/wordpress/          # optional vulnerable WordPress target (Docker or VM)
 ansible/playbooks/            # optional, pick-and-choose scenario playbooks
 itops/                        # 🚧 planned: IT ops runbooks, KB, remediation status (#6)
-wazuh/                        # 🚧 planned: custom Wazuh rules + agent config (#7)
+detection/                    # Vault + Wazuh detection stack on the Rocky host (documentation/detection.md)
 ```
 
 ---

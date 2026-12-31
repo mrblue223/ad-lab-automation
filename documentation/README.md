@@ -11,6 +11,7 @@
 | [tailscale.md](tailscale.md) | **Default access:** no public IPs. Kali setup, tailnet policy, auth key, verify, fallback |
 | [security-model.md](security-model.md) | Exposure per access mode, NSG rules, secrets, routed vs broadcast attacks |
 | [local-vagrant.md](local-vagrant.md) | The local VirtualBox path (same Ansible config) |
+| [detection.md](detection.md) | **Detection stack:** Vault + Wazuh on the Rocky host, secrets model, operations, Twingate access model, detections, current state / open items |
 
 > **No secrets live in this repo.** Your IP, VM password, Tailscale key and region are entered
 > at runtime by `make setup` and stored only in gitignored files. Check with `make audit`.

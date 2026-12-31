@@ -1,74 +1,49 @@
-# MARVEL.local — Wazuh Blue-Team Add-on
+# MARVEL.local: Wazuh detection stack
 
-A detection + purple-team layer for the [`ad-lab-automation`](https://github.com/mrblue223/ad-lab-automation)
-vulnerable AD lab. Drop this folder into that repo (or keep it beside it). It
-adds everything the lab was missing: a hardened Wazuh SIEM, Sysmon + Windows
-audit policy on the endpoints, and **finely-tuned detection rules mapped to
-MITRE ATT&CK** for the exact attacks the lab enables.
+The detection + purple-team layer for this lab: a hardened **Wazuh** SIEM with secrets in
+**HashiCorp Vault**, both in Docker on the home **Rocky Linux** host. It adds Sysmon and Windows
+audit policy on the endpoints, plus **tuned detection rules mapped to MITRE ATT&CK** for the
+attacks the lab enables.
 
-> Build detection **before** you attack, so every technique you run shows up as
-> telemetry. That dual attacker + defender story is the whole point — and it's
-> the part that makes a résumé.
+> **Canonical doc:** [`documentation/detection.md`](../documentation/detection.md) covers the
+> architecture, secrets model, operations, Twingate access model, and the current state / open
+> items. Operator handoff and the host firewall change log: [`CLAUDE.md`](CLAUDE.md).
 
 ## What's here
 
 ```
-wazuh-blue-team/
-├── akv/                       # Azure Key Vault: generate + fetch Wazuh secrets
-├── wazuh-server/              # hardened Wazuh (overlay on official wazuh-docker)
-│   ├── hardening.override.yml #   loopback dashboard, mem limits, mounted rules, locked enroll
-│   ├── setup-wazuh.sh         #   pin upstream, gen certs, sync indexer password hash
+detection/
+├── Makefile, up.sh, down.sh   # make up / down / destroy / status / rotate-secrets / test-rules ...
+├── vault/                     # Vault: TLS/mTLS certs, compose, bootstrap (init/unseal/KV/AppRole), genpass
+├── wazuh-server/              # hardened Wazuh (overlay on pinned upstream wazuh-docker v4.11.1)
+│   ├── stack.conf             #   non-secret: manager tailnet IP, dashboard bind
+│   ├── hardening.override.yml #   port lock-down, mem limits, rules via /wazuh-config-mount
+│   ├── setup-wazuh.sh         #   clone/pin upstream, gen certs once, hash indexer users
+│   ├── fetch-secrets-vault.sh #   AppRole over mTLS -> export lines (nothing on disk)
 │   └── config/custom-rules/local_rules.xml   # the tuned detections
 ├── ansible/                   # wazuh_agent role: Sysmon + audit policy + agent enroll
-├── detections/attack-matrix.md  # rule ↔ ATT&CK ↔ how-to-trigger ↔ tuning notes
-└── triage/sgpt-explain.sh     # optional AI alert triage (read the privacy note)
+├── detections/attack-matrix.md  # rule <-> ATT&CK <-> how-to-trigger <-> tuning notes
+├── triage/sgpt-explain.sh     # optional AI alert triage (read the privacy note)
+└── akv/                       # LEGACY Azure Key Vault + .env variant: not used by anything
 ```
 
-## Architecture
-
-```
-          Rocky server (192.168.1.80, 16GB)
-          ┌───────────────────────────────────────────┐
-          │  Wazuh stack (docker, ~3.5GB)             │
-          │   manager ── indexer ── dashboard(:443 lo)│
-          └───────▲───────────────────────┬───────────┘
-          1514/1515│ (agent + enroll)      │ Twingate / SSH tunnel
-                   │  firewalled to lab    │ (you, viewing the dashboard)
-   ┌───────────────┼───────────────────────┘
-   │  MARVEL.local flat /24 (VirtualBox or Azure)
-   │   HYDRA-DC      THEPUNISHER     SPIDERMAN
-   │   (agent)       (agent)         (agent)   ← Sysmon + audit policy + Wazuh agent
-   └──────────────────────────────────────────
-```
-
-Wazuh runs on the Rocky box; agents on the AD hosts ship Security/System/Sysmon/
-Defender event channels to it. Secrets live in Azure Key Vault. The dashboard is
-bound to loopback and reached over Twingate — never exposed.
-
-## Order of operations
+## Quick start (on the Rocky host)
 
 ```bash
-make help                         # prints this sequence any time
-
-# 1–2. Secrets in Azure Key Vault  (needs: az login)
-make akv-bootstrap                # creates vault + random secrets (idempotent)
-make akv-fetch                    # writes wazuh-server/.env (0600), never prints values
-
-# 3–4. Stand up the SIEM
-make setup                        # clones wazuh-docker v4.11.1, gen certs, syncs admin hash
-make wazuh-up                     # dashboard at https://127.0.0.1 via tunnel
-
-# 5–6. Build the AD lab with your existing repo, THEN:
-make deps                         # ansible collections
-make deploy-agents                # Sysmon + audit policy + enrolled agent on all hosts
-
-# Anytime: lint everything offline (no Azure, no network)
-make validate
+cd ~/ad-lab-automation/detection
+make up              # Vault (mTLS) -> bootstrap/unseal -> secrets into env -> Wazuh. Idempotent
+make status          # containers + Vault Initialized/Sealed
+make test-rules      # load custom rules with the real wazuh-analysisd -t
+make down            # stop (keeps Vault data);  make destroy = full reset
 ```
 
-> Freeing the server of any prior stack (e.g. an old ICS lab) is a one-off
-> prerequisite, done separately — it's intentionally not part of this detection
-> stack.
+The dashboard is at `https://192.168.1.80` **via Twingate only** (direct LAN hits are refused).
+Log in as `admin` with `indexer_password` from Vault; see
+[detection.md › Secrets model](../documentation/detection.md#secrets-model).
+
+`make deploy-agents` (HYDRA-DC + THEPUNISHER) is **not yet runnable end to end**. Its
+prerequisites (tailnet grant, inventory, where it runs) are listed under
+[open items](../documentation/detection.md#current-state--open-items).
 
 ## The purple-team loop
 
@@ -76,8 +51,8 @@ make validate
    dashboard is quiet. If a rule is chatty at idle, tune it now (see below).
 2. **Attack** — run a technique from `detections/attack-matrix.md`
    (Kerberoast → AS-REP → DCSync → LSASS → lateral).
-3. **Verify** — did the mapped rule fire? Check `make wazuh-logs` or the
-   dashboard's MITRE ATT&CK view.
+3. **Verify** — did the mapped rule fire? Check the dashboard's MITRE ATT&CK view
+   (or `docker logs single-node-wazuh.manager-1`).
 4. **Tune** — false positive? tighten the rule. Missed it? widen/add one.
 5. **Harden** — fix the underlying weakness (SMB signing, tiering, LAPS…),
    re-attack, show the technique now fails *and* is detected.
@@ -95,38 +70,25 @@ false-positive sources. Sysmon is **include-first** (logs nothing unless a rule
 opts it in), which also keeps the indexer small on a 16GB box. Full rationale
 per rule is in `detections/attack-matrix.md`.
 
-## Security of the detection stack (it's off-scope for the pentest)
+## Security of the detection stack (out of scope for the pentest)
 
-Because you don't attack Wazuh, it must be the solid part of the lab:
+You don't attack Wazuh, so it has to be the solid part of the lab:
 
-- **Secrets in Azure Key Vault**, fetched to a `0600` `.env`, never in the repo,
-  never printed. Rotate with `make akv-bootstrap ROTATE=1 && make akv-fetch`.
-- **Dashboard bound to 127.0.0.1** — reachable only via Twingate/SSH tunnel.
-- **Locked agent enrollment** — the authd password (from Key Vault) is required
-  to register, so a rogue host on the flat subnet can't join the manager.
-- **Upstream pinned** to a known tag; TLS between all Wazuh components (upstream
-  certs). `no-new-privileges`, per-service memory caps, `restart: unless-stopped`.
-- **Firewall 1514/1515 to the lab subnet only** (example, run on the Rocky box):
-  ```bash
-  sudo firewall-cmd --permanent --new-zone=wazuhlab
-  sudo firewall-cmd --permanent --zone=wazuhlab --add-source=10.0.2.0/24
-  sudo firewall-cmd --permanent --zone=wazuhlab --add-port=1514/tcp --add-port=1515/tcp
-  sudo firewall-cmd --reload
-  ```
-
-## Cost
-
-Effectively **$0 recurring**. Wazuh runs on hardware you own. The AD lab is local
-(VirtualBox) or Azure-deallocated when idle. Azure Key Vault secret storage is
-~US$0.03 / 10,000 operations — pennies. No premium SKUs, no always-on cloud
-compute added.
+- **Secrets in Vault only** (KV v2, AppRole, mTLS). No `.env`, nothing in the repo, never printed.
+  Rotation is **manual** (`make rotate-secrets` + `make up`); automatic rotation is 🚧 planned.
+- **Minimal exposure:** manager 1514/1515 only on the tailnet IP; indexer, API and Vault on
+  loopback; dashboard on `192.168.1.80:443`, reachable via the on-host Twingate connector, with
+  LAN hits rejected by a `DOCKER-USER` rule (see the firewall change log in [`CLAUDE.md`](CLAUDE.md)).
+- **Locked agent enrollment:** the authd password (from Vault) is required to register.
+- **Upstream pinned** to v4.11.1; TLS between all Wazuh components; `no-new-privileges`,
+  per-service memory caps, `restart: unless-stopped`.
 
 ## Requirements
 
-- Rocky server with Docker + Docker Compose v2, `git`, `python3`, `openssl`.
-- `az` CLI logged in with rights to create a resource group + Key Vault.
-- Ansible with `ansible.windows` + `community.windows` (`make deps`), WinRM to the hosts.
-- For `make validate`: `xmllint` (libxml2), `python3`+`pyyaml`; `ansible-lint` optional.
+- Rocky host with Docker + Docker Compose v2 (`!override` support), `git`, `python3`, `openssl`,
+  `curl`. No `vault` CLI is needed; it runs inside the container.
+- For agents: Ansible with `ansible.windows` + `community.windows` (`make deps`) and WinRM to the hosts.
+- For `make validate`: `xmllint` (libxml2), `python3` + `pyyaml`; `ansible-lint` optional.
 
 ## Notes / honest gaps
 
@@ -137,6 +99,6 @@ compute added.
 - **MITRE ATLAS** applies to the *AI-attacker* extension we discussed, not to
   these classic AD techniques. The matrix lists the ATLAS techniques to target
   when you add that phase.
-- Everything here was **validated offline** (XML/YAML/shell lint). Live behaviour
-  (agent enroll, rule firing) is verified on your server — this sandbox has no
-  Docker/Windows/Azure.
+- The stack is **live** on the Rocky host and the rules **load** in the real parser, but **no rule
+  has been seen firing yet**: that needs agents. Open items are in
+  [`documentation/detection.md`](../documentation/detection.md#current-state--open-items).

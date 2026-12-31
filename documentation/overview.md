@@ -52,6 +52,13 @@ Default `access_mode = "tailscale"`: **no public IPs and no inbound internet rul
                                              outbound: Azure default outbound access (or NAT gateway)
 ```
 
+### Detection layer (separate host)
+
+A Wazuh SIEM with secrets in HashiCorp Vault runs in Docker on a home **Rocky Linux** host (tailnet
+name `wazuh`, `100.71.229.86`), not in Azure. Agents on HYDRA-DC and THEPUNISHER are meant to report
+to it over the tailnet on 1514/1515. They aren't deployed yet. Architecture, secrets, operations,
+access and open items are in [detection.md](detection.md).
+
 The fallback, `access_mode = "public"`, gives each VM a Standard public IP and adds NSG rules
 admitting only `allowed_source_ip` (/32). See [security-model.md](security-model.md) and
 [tailscale.md](tailscale.md).

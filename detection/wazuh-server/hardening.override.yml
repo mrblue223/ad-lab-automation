@@ -44,9 +44,16 @@ services:
       # Upstream's 514/udp syslog listener is intentionally not published.
       - "127.0.0.1:55000:55000"
     volumes:
-      # Tuned detection content, mounted read-only (absolute paths via BLUE_TEAM_DIR).
-      - ${BLUE_TEAM_DIR}/config/custom-rules/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro,Z
-      - ${BLUE_TEAM_DIR}/config/custom-decoders/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro,Z
+      # Tuned detection content (absolute paths via BLUE_TEAM_DIR), mounted under
+      # /wazuh-config-mount, NOT straight into /var/ossec/etc. The image's
+      # 0-wazuh-init only seeds the wazuh_etc volume from its template when
+      # /var/ossec/etc is EMPTY; a file bind-mount inside it makes it non-empty,
+      # so etc/shared, client.keys, lists... were never created and analysisd
+      # died ("Could not open file 'etc/shared/ar.conf'"). Files here are copied
+      # over /var/ossec at container start (same mechanism upstream uses for
+      # ossec.conf) -> after editing rules: docker restart single-node-wazuh.manager-1
+      - ${BLUE_TEAM_DIR}/config/custom-rules/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro,Z
+      - ${BLUE_TEAM_DIR}/config/custom-decoders/local_decoder.xml:/wazuh-config-mount/etc/decoders/local_decoder.xml:ro,Z
 
   wazuh.indexer:
     restart: unless-stopped

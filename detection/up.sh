@@ -36,7 +36,13 @@ wz() {
     -f wazuh-server/upstream/single-node/docker-compose.yml \
     -f wazuh-server/hardening.override.yml "$@"
 }
-wz up -d
+CHANGED="wazuh-server/upstream/single-node/config/.certs-changed"
+if [[ -f "$CHANGED" ]]; then
+  echo "Indexer/dashboard certs were (re)generated - force-recreating Wazuh containers."
+  wz up -d --force-recreate && rm -f "$CHANGED"
+else
+  wz up -d
+fi
 
 echo "== 6/6  Apply Vault passwords to the live indexer (securityadmin) =="
 # internal_users.yml is only read when the security index is first created, so

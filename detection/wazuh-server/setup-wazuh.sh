@@ -56,6 +56,9 @@ if [[ ! -f "$CERT_STAMP" ]]; then
   echo "Generating indexer/dashboard TLS certs ..."
   ( cd "$SINGLE" && docker compose -f generate-indexer-certs.yml run --rm generator )
   touch "$CERT_STAMP"
+  # New certs: running containers still hold the OLD files (file bind mounts pin
+  # the inode), so tell up.sh to force-recreate or TLS won't chain (PKIX errors).
+  touch "${SINGLE}/config/.certs-changed"
 else
   echo "TLS certs already generated"
 fi

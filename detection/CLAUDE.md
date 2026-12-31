@@ -101,9 +101,46 @@ Brought up with `make up`.
 - Dashboard is bound to **192.168.1.80:443** only (not loopback, not 100.x), for
   the Twingate connector. The connector is a systemd unit on THIS host, in the
   host netns, with no IP filtering, so it reaches 192.168.1.80 locally via `lo`
-  (trusted zone). No firewalld change was needed. Note: the `drop` zone on the LAN
-  NIC already opens `443/tcp` to ANY source, so LAN hosts can reach the login
-  page too. Scoping that is a human decision (pending).
+  (trusted zone).
+
+## Host firewall change log (Rocky, firewalld nftables backend)
+### 2026-12-30: LAN access to the Wazuh dashboard closed (human-approved)
+- **Before:** `drop` zone (LAN NIC `wlp0s21f0u1u1`) had `443/tcp` open to ANY
+  source, so any LAN host could reach the dashboard login page.
+- **Pre-check:** the only :443 listener was the dashboard (dockerd on
+  192.168.1.80); no web/podman units, no other container on 443, no LAN :443
+  connections in conntrack; ICS stack gone.
+- **Removed:** `firewall-cmd --permanent --zone=drop --remove-port=443/tcp`.
+- **That alone does NOT block the dashboard** (verified: LAN still got 200).
+  Docker DNATs 192.168.1.80:443 -> container:5601, so traffic is *forwarded*,
+  not input, and firewalld's `filter_FORWARD` does `ct status dnat accept`
+  before any zone/policy. **A firewalld policy can't block a Docker-published
+  port** (tried `drop`->`docker` reject policy: no effect; deleted).
+- **Added:** a permanent direct rule in Docker's `DOCKER-USER` chain:
+  ```
+  firewall-cmd --permanent --direct --add-chain ipv4 filter DOCKER-USER
+  firewall-cmd --permanent --direct --add-rule ipv4 filter DOCKER-USER 0 \
+    -i wlp0s21f0u1u1 -p tcp -m conntrack --ctstate DNAT \
+    --ctorigdst 192.168.1.80 --ctorigdstport 443 \
+    -m comment --comment "LAN->wazuh dashboard: Twingate connector only" \
+    -j REJECT --reject-with tcp-reset
+  ```
+  Scoped to the LAN NIC only, so `lo` (Twingate connector) and `tailscale0`
+  (agents, 1514/1515) are untouched. Survives `--reload` and reboot.
+- **Verified:** direct LAN hit from Kali (`curl --interface wlan0`) is refused
+  (SYN -> RST, curl rc=7); Twingate path returns 200, end-to-end from Kali's
+  Twingate client (`sdwan0`) and on-host as `twingate-connector`; SSH over the
+  LAN, tailnet 1514/1515 and Vault/Wazuh unaffected.
+- **Testing gotcha:** Kali's Twingate client routes 192.168.1.80 via `sdwan0`,
+  so a plain `curl https://192.168.1.80` from Kali tests the TWINGATE path, not
+  the LAN. Use `curl --interface wlan0` for a real LAN hit.
+- **Coupling:** the rule hard-codes 192.168.1.80 and `wlp0s21f0u1u1`. If
+  `DASHBOARD_BIND` or the NIC changes, update the rule.
+- **Rollback:** `firewall-cmd --permanent --direct --remove-rule ipv4 filter
+  DOCKER-USER 0 <same args>` (+ `--permanent --zone=drop --add-port=443/tcp` to
+  fully restore), then `firewall-cmd --reload`.
+- Not in `engagement/03-risk-register.md`: that is the MakroNomad client
+  deliverable (business risks F-001..F-006), not the lab-infrastructure log.
 - `secret/wazuh` was rotated once to policy-compliant passwords.
 - Custom rules load cleanly (`make test-rules`); not yet confirmed to FIRE on
   real events: needs agents.

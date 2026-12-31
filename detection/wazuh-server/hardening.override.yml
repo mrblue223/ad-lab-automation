@@ -81,6 +81,8 @@ services:
       - no-new-privileges:true
     mem_limit: 700m
     ports: !override
-      # HARDENING: bind the web UI to loopback only. Reach it over Twingate (ZTNA)
-      # or an SSH tunnel; it is NEVER published to the LAN/Internet.
+      # HARDENING: bind the web UI to ONE address (DASHBOARD_BIND in stack.conf:
+      # the LAN IP the Twingate connector targets), never 0.0.0.0 / the tailnet.
+      # Reach it over Twingate (ZTNA). Exposure on that interface is decided by
+      # firewalld (zone of the LAN NIC), not by this bind.
       - "${DASHBOARD_BIND:-127.0.0.1}:443:5601"

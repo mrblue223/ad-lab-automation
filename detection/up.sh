@@ -70,6 +70,6 @@ fi
 
 echo
 echo "Stack is UP."
-echo "  Dashboard : https://127.0.0.1  (reach via Twingate / SSH tunnel; user: admin)"
+echo "  Dashboard : https://${DASHBOARD_BIND}  (reach via Twingate; user: admin)"
 echo "  Manager   : 1514/1515 on ${SERVER_LAN_IP} (agents connect here over the tailnet)"
 echo "  Secrets   : in Vault only (secret/wazuh); nothing sensitive on disk as plaintext."

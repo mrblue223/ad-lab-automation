@@ -80,6 +80,22 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 700m
+    # !override drops two upstream mounts that pin the manager-API password:
+    #  - ./config/wazuh_dashboard/wazuh.yml : ships host 1513629884013 with the
+    #    DEMO password; the image only writes the host entry from API_PASSWORD
+    #    when that id is absent, so the Vault value was ignored ("API offline").
+    #  - wazuh-dashboard-config volume       : would freeze the FIRST password,
+    #    breaking `make rotate-secrets`.
+    # Each container now starts from the image's template wazuh.yml and the
+    # entrypoint writes the host from env; a rotation changes env -> compose
+    # recreates -> new password. No secret is written into the repo tree.
+    # (Relative paths resolve against --project-directory upstream/single-node.)
+    volumes: !override
+      - ./config/wazuh_indexer_ssl_certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard.pem
+      - ./config/wazuh_indexer_ssl_certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard-key.pem
+      - ./config/wazuh_indexer_ssl_certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem
+      - ./config/wazuh_dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml
+      - wazuh-dashboard-custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
     ports: !override
       # HARDENING: bind the web UI to ONE address (DASHBOARD_BIND in stack.conf:
       # the LAN IP the Twingate connector targets), never 0.0.0.0 / the tailnet.

@@ -40,8 +40,11 @@ Brought up with `make up`.
   → fetch secrets → Wazuh up. Idempotent, safe to re-run.
 - `make down` — stop all (keep Vault data). `make destroy` — wipe Vault volume + certs.
 - `make status` — containers + Vault seal state.
-- `make deploy-agents` — Sysmon + audit + agent on HYDRA-DC + THEPUNISHER (needs
-  the Azure lab up and Kali on the tailnet; enrollment password pulled from Vault).
+- `make deploy-agents` — Sysmon + audit + agent on HYDRA-DC + THEPUNISHER (enrollment
+  password pulled from Vault). **Not runnable end to end yet:** needs the Azure lab up, a
+  tailnet grant `tag:adlab`/`10.0.2.0/24` -> this node tcp:1514,1515, a route from here to
+  10.0.2.0/24 (this host doesn't accept tailnet subnet routes), and a real
+  `ansible/inventory/hosts.ini`. See documentation/detection.md open items 5-7.
 - `make validate` — offline lint (XML/YAML/shell).
 - `make test-rules` — load custom rules/decoders with the real `wazuh-analysisd -t`.
 

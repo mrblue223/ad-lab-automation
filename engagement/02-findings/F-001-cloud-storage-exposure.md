@@ -23,7 +23,7 @@ Reproduce with either path, both of which you already have tooling for:
 - **AWS:** create one S3 bucket, place a fake `guests.csv`, apply a public-read bucket policy;
   then enumerate and download anonymously. (Keep strictly within your own account — AWS permits
   testing your own resources; see the main README's cloud note.)
-- **Azure:** reuse your [`azuregoat-engagement`](https://github.com/mrblue223/azuregoat-engagement)
+- **Azure:** reuse your `azuregoat-engagement` (a private repo)
   storage-exposure path.
 
 Steps: enumerate → confirm anonymous/over-broad access → list objects → download the synthetic

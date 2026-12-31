@@ -5,7 +5,9 @@
 This repo rebuilds the Active Directory environment from TCM Security's **Practical Ethical
 Hacking (PEH)** course, the one used to prepare for the **PNPT**: a small forest called
 `MARVEL.local`. It is **deliberately vulnerable**. It exists so you can practise AD attacks
-against infrastructure you own. The repo only *deploys* the lab; it contains no attack write-ups.
+against infrastructure you own. The repo *deploys* the lab and documents its deliberate weaknesses
+([vulnerabilities.md](vulnerabilities.md), [walkthroughs/](walkthroughs/kerberoasting.md)); the full
+attack write-ups live in [ad-pentest-lab](https://github.com/mrblue223/ad-pentest-lab).
 
 | Host | Role | OS (Azure default) | Private IP |
 |---|---|---|---|
@@ -54,10 +56,15 @@ Default `access_mode = "tailscale"`: **no public IPs and no inbound internet rul
 
 ### Detection layer (separate host)
 
-A Wazuh SIEM with secrets in HashiCorp Vault runs in Docker on a home **Rocky Linux** host (tailnet
-name `wazuh`, `100.71.229.86`), not in Azure. Agents on HYDRA-DC and THEPUNISHER are meant to report
-to it over the tailnet on 1514/1515. They aren't deployed yet. Architecture, secrets, operations,
-access and open items are in [detection.md](detection.md).
+✅ **Built and running:** a Wazuh SIEM (indexer, manager, dashboard) with secrets in HashiCorp Vault
+(KV v2, AppRole over mTLS, no `.env`), in Docker on a home **Rocky Linux** host (tailnet name
+`wazuh`, `100.71.229.86`), not in Azure. One command (`make up` in `detection/`) brings it up. The
+manager listens on 1514/1515 only on the tailnet IP; the dashboard is reachable only via Twingate.
+
+🚧 **Not done yet:** agents on HYDRA-DC and THEPUNISHER reporting over the tailnet, and the custom
+ATT&CK rules confirmed firing. Agent rollout is blocked on a tailnet grant, the Rocky host's tailnet
+subnet route, and a real `hosts.ini`. Architecture, secrets, operations, access and open items are
+in [detection.md](detection.md).
 
 The fallback, `access_mode = "public"`, gives each VM a Standard public IP and adds NSG rules
 admitting only `allowed_source_ip` (/32). See [security-model.md](security-model.md) and

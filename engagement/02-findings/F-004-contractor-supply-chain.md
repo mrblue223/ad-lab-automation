@@ -22,10 +22,10 @@ malicious code into **every client's** website.
 
 1. As any authenticated user, request a service ticket for the account's SPN (Kerberoasting);
    the RC4-forced setting makes the hash crackable offline. →
-   [`05-kerberoasting`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/05-kerberoasting.md)
+   [`05-kerberoasting`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/05-kerberoasting.md)
 2. Because the account is Domain Admin, cracking it yields domain dominance directly — no further
    escalation needed. Confirm reach with BloodHound. →
-   [`09-bloodhound`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/09-bloodhound.md)
+   [`09-bloodhound`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/09-bloodhound.md)
 3. **Supply-chain impact:** with that access an attacker modifies the sites MakroNomad builds and
    hosts, turning the agency into the delivery vehicle for attacks on its hotel clients.
 

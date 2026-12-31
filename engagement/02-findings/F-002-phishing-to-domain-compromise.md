@@ -23,17 +23,17 @@ Starting from an unprivileged position on the internal network, the following ch
 end-to-end. Each step links to the full write-up and its evidence.
 
 1. **Network poisoning for a first credential** — LLMNR/NBT-NS poisoning captures an NTLMv2 hash,
-   cracked offline. → [`02-llmnr-poisoning`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/02-llmnr-poisoning.md)
+   cracked offline. → [`02-llmnr-poisoning`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/02-llmnr-poisoning.md)
 2. **SMB relay** where signing isn't enforced, for access without cracking. →
-   [`03-smb-relay`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/03-smb-relay.md)
+   [`03-smb-relay`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/03-smb-relay.md)
 3. **Lateral movement** to a workstation where the captured account is local admin. →
-   [`04-psexec-lateral-movement`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/04-psexec-lateral-movement.md)
+   [`04-psexec-lateral-movement`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/04-psexec-lateral-movement.md)
 4. **Privilege escalation via Kerberoasting** the over-privileged `SQL_Service` account (see also
    [F-004](F-004-contractor-supply-chain.md)). →
-   [`05-kerberoasting`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/05-kerberoasting.md)
+   [`05-kerberoasting`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/05-kerberoasting.md)
 5. **Domain dominance** — DCSync to extract all hashes, then a Golden Ticket for persistence. →
-   [`06-dcsync`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/06-dcsync.md),
-   [`07-golden-ticket`](https://github.com/mrblue223/ad-pentest-lab/blob/main/docs/07-golden-ticket.md)
+   [`06-dcsync`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/06-dcsync.md),
+   [`07-golden-ticket`](https://github.com/mrblue223/ad-pentest-lab/blob/master/docs/07-golden-ticket.md)
 6. **Impact** — with Domain Admin, an attacker pushes ransomware by GPO/PsExec to every host. The
    lab's **Defender-off GPO** (vulnerability V-?) removes the last line of defence.
 

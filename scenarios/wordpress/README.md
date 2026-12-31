@@ -49,7 +49,7 @@ wpscan --url http://<target>:8080 --enumerate vp,u      # find the vulnerable pl
 # then run the public exploit / Metasploit module for the plugin+version you installed
 ```
 
-Capture screenshots into [`../../evidence/F-005/`](../../evidence/F-005/) and reference them from
+Capture screenshots into `evidence/F-005/` at the repo root (gitignored, local only) and reference them from
 [`../../engagement/02-findings/F-005-wordpress-plugin-rce.md`](../../engagement/02-findings/F-005-wordpress-plugin-rce.md).
 
 ## Honesty note

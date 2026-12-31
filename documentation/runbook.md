@@ -134,6 +134,22 @@ services start. You don't need to re-run Ansible.
   gitignored tfvars (keeping a gitignored `.bak`), then shows the NSG plan and asks you to
   confirm.
 
+## Detection stack (Rocky host)
+
+The Vault + Wazuh stack runs on the home Rocky host, not in Azure, and has its **own Makefile** in
+`detection/`. Its `make status` is a different target from the lab's `make status` above. Run it
+on the Rocky host:
+
+```bash
+ssh rocky 'cd ~/ad-lab-automation/detection && make status'   # containers + Vault Initialized/Sealed
+ssh rocky 'cd ~/ad-lab-automation/detection && make up'       # (re)start everything; idempotent
+```
+
+The dashboard is at `https://192.168.1.80`, **via Twingate only**. Stopping the Azure lab
+(`make azure-stop`) doesn't affect it. Agents aren't deployed yet (`make deploy-agents` is blocked
+on three prerequisites). Operations, secrets, access and open items:
+[detection.md](detection.md).
+
 ## Before pushing to GitHub
 
 ```bash

@@ -1,15 +1,15 @@
 ---
 # wazuh_agent - install Sysmon (tuned config), enable audit policy, enroll agent.
-# Target: Windows hosts (HYDRA-DC, THEPUNISHER, SPIDERMAN) over WinRM.
+# Target: Windows hosts (HYDRA-DC, THEPUNISHER) over WinRM. SPIDERMAN is the
+# Linux GLPI server and is not a target of this Windows role.
 
 - name: Fail fast if the enrollment password was not supplied
   ansible.builtin.assert:
     that:
       - wazuh_agent_enroll_password | length > 0
     fail_msg: >-
-      wazuh_agent_enroll_password is empty. Pass it from Key Vault, e.g.:
-      --extra-vars "wazuh_agent_enroll_password=$(az keyvault secret show
-      --vault-name <vault> -n wazuh-agent-enroll-pass --query value -o tsv)"
+      wazuh_agent_enroll_password is empty. Run via `make deploy-agents`, which
+      fetches enrollment_password from Vault (secret/wazuh) into the environment.
     quiet: true
 
 # ---------------------------------------------------------------------------

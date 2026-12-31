@@ -4,7 +4,7 @@ One-command deployment of a deliberately-vulnerable Active Directory lab, **loca
 Vagrant/VirtualBox **or** in the **cloud** with Terraform/Azure. Both paths share the same
 Ansible configuration, so the domain comes out identical either way.
 
-Companion to my [AD pentest write-ups](../ad-pentest-lab) — this repo *builds* the lab those
+Companion to my [AD pentest write-ups](https://github.com/mrblue223/ad-pentest-lab) — this repo *builds* the lab those
 attacks run against.
 
 > ⚠️ Deliberately insecure by design (weak passwords, no SMB signing, Defender/firewall off,
@@ -29,9 +29,12 @@ attacks run against.
 3. **IT operations, remediation and monitoring (🚧 IN PROGRESS)** — MakroNomad hires us as its IT
    admin after the pentest: day-to-day IT (a **GLPI service desk + asset inventory**,
    onboarding/offboarding, department shares, GPO), remediation of every finding, and **Wazuh**
-   monitoring that proves the fixes work. **First chapter shipped:** SPIDERMAN rebuilt as a Linux
-   GLPI server with the Windows hosts auto-inventoried and AD users synced over LDAP — see
-   [What's new](#-completed--the-it-ops-layer-begins-glpi-service-desk) and the
+   monitoring that proves the fixes work. **Shipped so far:** SPIDERMAN rebuilt as a Linux GLPI
+   server with the Windows hosts auto-inventoried and AD users synced over LDAP, and the
+   **Vault + Wazuh server stack** running on a home Rocky host. Wazuh **agents and confirmed
+   detections are not done yet.** See
+   [What's new](#-completed--the-it-ops-layer-begins-glpi-service-desk), the
+   [detection stack](#-built--the-detection-stack-vault--wazuh-server) and the
    [roadmap](#roadmap--it-operations-and-monitoring--in-progress) below.
 
 The engagement pieces are **pick-and-choose** and never alter the base lab.
@@ -227,7 +230,35 @@ one command (`make scenario-glpi INV=azure_generated.yml`), that never touches t
   whole service desk — server, agents and AD sync — from nothing. Details in
   [documentation/glpi.md](documentation/glpi.md).
 
-> 🚧 **Still in progress.** The pieces below are planned and tracked in
+### ✅ Built — the detection stack (Vault + Wazuh server)
+
+The SIEM **server side** is built and running on a home Rocky Linux host (tailnet `wazuh`,
+`100.71.229.86`), from [`detection/`](detection/). Full doc:
+**[documentation/detection.md](documentation/detection.md)**.
+
+- **One command:** `make up` (in `detection/`, on the Rocky host) brings up Vault, bootstraps it,
+  and starts Wazuh (indexer, manager, dashboard). It is idempotent: a re-run changes nothing.
+- **Vault-backed secrets over mTLS:** every Wazuh password lives only in Vault (KV v2), read
+  by an AppRole over mutual TLS and injected into the environment at start-up. No `.env`, nothing
+  in the repo. Rotation is **manual** (`make rotate-secrets`); automatic rotation is 🚧 planned.
+- **Locked-down exposure:** the manager listens on 1514/1515 **only** on the tailnet IP. The
+  indexer, API and Vault are loopback-only. The dashboard is reachable **only via Twingate**; a
+  direct LAN hit is refused by a `DOCKER-USER` firewall rule.
+- **Verified live:** Vault unsealed, indexer `green`, manager API and dashboard logins succeed,
+  0 container restarts. The custom ATT&CK rules **load** in the real parser (`make test-rules`).
+
+**Not done yet (🚧):** no agents report, so no detection has been **seen firing**. Agent rollout
+(`make deploy-agents`, HYDRA-DC + THEPUNISHER) is blocked on three prerequisites, recorded in
+[detection.md › open items](documentation/detection.md#current-state--open-items):
+
+1. a **tailnet grant** from `tag:adlab` / `10.0.2.0/24` to the manager on TCP 1514/1515 (the
+   [documented policy](documentation/tailscale.md) deliberately grants nothing with the lab as the
+   source);
+2. the **Rocky host doesn't accept the tailnet subnet route** to `10.0.2.0/24`, so the playbook
+   can't reach the Windows hosts from there;
+3. **no real `hosts.ini`** for the agent play, only an example.
+
+> 🚧 **Still in progress.** The remaining pieces below are tracked in
 > [#6 — IT ops layer](https://github.com/mrblue223/ad-lab-automation/issues/6) and
 > [#7 — Wazuh SIEM](https://github.com/mrblue223/ad-lab-automation/issues/7). Like the engagement,
 > every piece is an **optional layer**: the base lab stays vulnerable and PNPT-ready.
@@ -239,29 +270,33 @@ The engagement becomes a three-chapter story — **assess → remediate → veri
    We run day-to-day IT (the GLPI service desk + asset inventory is live) and fix every finding.
 3. **Verify (🚧):** Wazuh shows the attacks being detected, then failing once the domain is hardened.
 
-| Planned piece | What it does | Fixes / proves | Status |
+| Piece | What it does | Fixes / proves | Status |
 |---|---|---|---|
 | `make scenario-itops` | Department OUs and groups, ~15 synthetic MakroNomad staff, onboarding/offboarding PowerShell, expiring contractor accounts, least-privilege department shares, GPO drive mappings | F-004, F-006 | 🚧 In progress |
 | `make scenario-hardened` | De-privileged AES-only service account, SMB signing, LLMNR off, Defender and firewall on, LAPS, BitLocker, tested backup and restore | F-002, F-003, F-004, F-006 | 🚧 In progress |
 | `make scenario-glpi` | **GLPI 10 service desk + CMDB** on SPIDERMAN (Linux); GLPI Agent inventory on the Windows hosts; AD users synced over LDAP | Day-to-day IT, asset mgmt | ✅ **Done** |
-| `make scenario-wazuh` | Wazuh agents on all 3 hosts reporting to a self-hosted Wazuh server over the tailnet (only ports 1514/1515 allowed) | Monitoring | 🚧 In progress |
-| Wazuh detections | Inventory, AD change audit trail, file integrity monitoring, CIS/SCA scores before and after, custom rules for Kerberoasting, DCSync, pass-the-hash and password spraying (MITRE ATT&CK mapped) | Before/after evidence | 🚧 In progress |
+| Wazuh server stack (`detection/`, `make up`) | Self-hosted Vault + Wazuh (indexer, manager, dashboard) on the Rocky host; Vault-backed secrets over mTLS; manager on the tailnet only (1514/1515); dashboard Twingate-only | Monitoring platform | ✅ **Built** — running and verified ([detection.md](documentation/detection.md)) |
+| Wazuh agents (`make deploy-agents`) | Sysmon + audit policy + Wazuh agent on **HYDRA-DC and THEPUNISHER**, reporting to the manager over the tailnet. SPIDERMAN (Linux) has no agent yet. There is no `make scenario-wazuh` target; the entrypoints live in `detection/` | Monitoring | 🚧 **Blocked**: tailnet grant, tailnet subnet route on the Rocky host, real `hosts.ini` (see above) |
+| Wazuh detections | Custom ATT&CK-mapped rules 100100–100112 (Kerberoasting, AS-REP roasting, DCSync, LSASS access, PsExec-style services, Defender tampering, NTLM relay / pass-the-hash bursts, password spraying, privileged-group changes); [rule ↔ ATT&CK ↔ trigger matrix](detection/detections/attack-matrix.md). Later: inventory, AD change audit trail, FIM, CIS/SCA before/after | Before/after evidence | 🚧 Rules **written and loading** (`make test-rules`); **not yet seen firing**, which needs agents |
 | `itops/` docs | Runbooks, knowledge-base articles, and a remediation status table linking each finding to its fix and evidence | All findings | 🚧 In progress |
 
-**IT-ops architecture** (GLPI live; Wazuh planned)
+**IT-ops architecture** (GLPI ✅ live · Wazuh server ✅ running · Wazuh agents 🚧 not deployed)
 
 ```
- Azure lab (10.0.2.0/24)                          Home
- ┌────────────────────────────────┐               ┌───────────────────────┐
- │ HYDRA-DC     AD + file shares  │── Wazuh ─────▶│ Wazuh server (SIEM)   │
- │ THEPUNISHER  workstation       │   agents      └───────────────────────┘
- │ SPIDERMAN    GLPI service desk │   (tailnet only, 1514/1515)
- └────────────────────────────────┘
-               ▲
-               │ RDP / WinRM / attacks over the tailnet
- Kali ─────────┘   + Terraform / Ansible
+ Azure lab (10.0.2.0/24)                        Home: Rocky Linux host "wazuh"
+ ┌────────────────────────────────┐             ┌───────────────────────────────────┐
+ │ HYDRA-DC     AD + file shares  │── Wazuh ───▶│ Wazuh manager 100.71.229.86:1514/5│
+ │ THEPUNISHER  workstation       │   agents    │ Wazuh indexer + dashboard         │
+ │ SPIDERMAN    GLPI service desk │  (planned,  │ Vault (secrets, mTLS)             │
+ └────────────────────────────────┘  tailnet    │ dashboard 192.168.1.80:443        │
+               ▲                     only)      └─────────────────▲─────────────────┘
+               │ RDP / WinRM / attacks                            │ Twingate only
+               │ over the tailnet                                 │ (admin :22, dashboard :443)
+ Kali ─────────┴──────────────────────────────────────────────────┘
+   + Terraform / Ansible
 
  GLPI (self-hosted on SPIDERMAN): service desk + asset inventory, AD users synced over LDAP
+ Detection stack details, access model and open items: documentation/detection.md
 ```
 
 > The 4-vCPU quota leaves no room for a dedicated file server, so department shares live on

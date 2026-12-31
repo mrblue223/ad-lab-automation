@@ -79,6 +79,7 @@ The repository is safe to publish. **It contains no secrets and no personal data
 | VM admin password | `terraform/terraform.tfvars`, `ansible/inventory/azure_generated.yml`, Terraform state | All gitignored. tfvars and the inventory are mode 0600. The tfvars variable is `sensitive`. |
 | Tailscale auth key | `.secrets/tailscale-authkey` (written by `make setup`), passed to Terraform as an env var, the Run Command's protected parameter `TsAuthKey`, Terraform state | All gitignored. Never written to tfvars or into the script text. Encrypted in transit to the VM and not shown in the Run Command's properties or instance view. Short expiry; revoke and delete it after the build if you like. |
 | Lab domain passwords | `ansible/group_vars/all.yml` (committed) | **Intentionally public.** They're the training scenario. Never reuse them. |
+| Wazuh passwords (detection host) | HashiCorp Vault on the Rocky host (`secret/wazuh`); secret-zero in `detection/vault/.secrets/` | Never in the repo, no `.env`. `.secrets/`, `tls/` and `wazuh-server/upstream/` are gitignored. See [detection.md › Secrets model](detection.md#secrets-model) |
 
 Check that nothing sensitive is tracked:
 
@@ -86,6 +87,26 @@ Check that nothing sensitive is tracked:
 make audit                                                                   # full history + tree scan
 git ls-files | grep -iE 'tfvars|tfstate|bak|azure_generated|ATTACK_FROM|tskey|pem|key'   # prints nothing
 ```
+
+## Detection host (Rocky, at home)
+
+The Vault + Wazuh stack runs on a home Rocky Linux host, outside Azure, and follows the same rule:
+nothing is reachable that doesn't need to be.
+
+| Surface | Exposure |
+|---|---|
+| Wazuh manager 1514/1515 | Bound **only** on the tailnet IP `100.71.229.86` (agents' path) |
+| Wazuh indexer 9200, manager API 55000, Vault 8200 | Loopback only |
+| Wazuh dashboard 443 | Bound on `192.168.1.80`, reached **only via Twingate** (connector on the host). Direct LAN hits are refused by a firewalld direct rule in `DOCKER-USER`. A firewalld zone alone can't block a Docker-published port |
+| SSH 22 | Twingate admin resource; also allowed from `192.168.1.0/24` by the firewalld `drop` zone |
+
+Its secrets live **only in HashiCorp Vault** (KV v2 `secret/wazuh`, AppRole over mTLS). Nothing is
+in the repo and there's no `.env`. The only on-disk secret is Vault's secret-zero
+(`detection/vault/.secrets/`: unseal key, root token, AppRole credentials), mode 0600 and
+gitignored, alongside `detection/vault/tls/` (CA and keys) and the pinned upstream tree
+`detection/wazuh-server/upstream/` (indexer certs, bcrypt hashes), both gitignored. Rotation is
+manual today; automatic rotation is 🚧 planned. Details, the firewall change log and open items:
+[detection.md](detection.md).
 
 ## Deallocate when idle
 

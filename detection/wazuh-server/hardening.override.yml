@@ -1,20 +1,20 @@
 # Wazuh single-node HARDENING OVERLAY
 # =====================================
-# Layered on top of the official upstream compose. The Makefile runs it as:
+# Layered on top of the official upstream compose. up.sh (`make up`) runs it as:
 #
-#   cd wazuh-server && set -a && . ./.env && set +a && \
-#   BLUE_TEAM_DIR="$(pwd)" docker compose \
-#     --project-directory upstream/single-node \
-#     -f upstream/single-node/docker-compose.yml \
-#     -f "$(pwd)/hardening.override.yml" up -d
+#   BLUE_TEAM_DIR="$(cd wazuh-server && pwd)" docker compose \
+#     --project-directory wazuh-server/upstream/single-node \
+#     -f wazuh-server/upstream/single-node/docker-compose.yml \
+#     -f wazuh-server/hardening.override.yml up -d
 #
 # Why it's wired this way:
 #   * --project-directory upstream/single-node  -> upstream's own relative
 #     ./config and ./cert paths keep resolving correctly.
 #   * BLUE_TEAM_DIR + absolute mount paths       -> our custom rules mount in
 #     regardless of the project directory (avoids the multi-dir relative-path trap).
-#   * secrets come from the shell (sourced from .env, which AKV fetch populated)
-#     and OVERRIDE the upstream literal passwords via `environment:` passthrough.
+#   * secrets come from the shell: up.sh evals fetch-secrets-vault.sh (Vault,
+#     AppRole over mTLS; no .env), and they OVERRIDE the upstream literal
+#     passwords via `environment:` passthrough.
 #
 # Service names (wazuh.manager / wazuh.indexer / wazuh.dashboard) match upstream.
 
@@ -23,7 +23,7 @@ services:
   wazuh.manager:
     restart: unless-stopped
     environment:
-      # These override the upstream demo literals with the Key Vault values.
+      # These override the upstream demo literals with the Vault values.
       - INDEXER_PASSWORD=${INDEXER_PASSWORD}
       - API_PASSWORD=${API_PASSWORD}
       # Lock agent enrollment so a rogue host on the lab subnet can't self-register.

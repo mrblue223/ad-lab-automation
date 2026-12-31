@@ -1,13 +1,13 @@
 ---
 # wazuh_agent role defaults (role-prefixed per ansible-lint convention).
 # Override wazuh_agent_manager_ip and wazuh_agent_enroll_password at the
-# playbook / extra-vars level (the password is pulled from Key Vault - never
+# playbook / extra-vars level (the password is pulled from Vault - never
 # hardcode it).
 
 wazuh_agent_version: "4.11.1"
 wazuh_agent_manager_ip: "100.71.229.86"          # Rocky server LAN IP
 wazuh_agent_group: "marvel-ad"                  # agent group -> can carry a shared agent.conf
-wazuh_agent_enroll_password: ""                 # REQUIRED at runtime (from AKV); fail-fast if empty
+wazuh_agent_enroll_password: ""                 # REQUIRED at runtime (from Vault); fail-fast if empty
 
 # Wazuh Windows agent MSI (official packages host)
 wazuh_agent_msi_url: "https://packages.wazuh.com/4.x/windows/wazuh-agent-{{ wazuh_agent_version }}-1.msi"

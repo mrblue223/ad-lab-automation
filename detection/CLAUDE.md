@@ -43,10 +43,11 @@ Brought up with `make up`.
 - `make deploy-agents` — Sysmon + audit + agent on HYDRA-DC + THEPUNISHER (needs
   the Azure lab up and Kali on the tailnet; enrollment password pulled from Vault).
 - `make validate` — offline lint (XML/YAML/shell).
+- `make test-rules` — load custom rules/decoders with the real `wazuh-analysisd -t`.
 
 ## Key files
-- `vault/docker-compose.yml` — Vault (TLS/mTLS, **`:Z` SELinux mounts**),
-  `config/vault.hcl`, `gen-tls.sh`, `bootstrap.sh`. Secret-zero (unseal key +
+- `vault/docker-compose.yml` — Vault (TLS/mTLS, `:Z` + `create_host_path: false` binds),
+  `config/vault.hcl`, `gen-tls.sh`, `bootstrap.sh`, `genpass.sh`. Secret-zero (unseal key +
   AppRole) in `vault/.secrets/` (0600, gitignored).
 - `wazuh-server/hardening.override.yml` — overlay on upstream wazuh-docker (dashboard
   on loopback, mem limits, mounted custom rules, env passthrough for secrets).
@@ -54,36 +55,59 @@ Brought up with `make up`.
 - `ansible/` — `wazuh_agent` role (Sysmon/audit/enroll) + `wazuh-agents.yml`.
 
 ## Environment gotchas (Rocky Linux)
-- **SELinux is enforcing.** Any Docker bind-mount of host files needs `:Z` (or
-  `:z`) or the container gets `permission denied` regardless of chmod. Applied to
-  the Vault mounts; apply the same to any new bind mount (Wazuh custom-rules mount
-  in `hardening.override.yml` may need `:Z` too).
-- `vm.max_map_count` must be ≥ 262144 for the Wazuh indexer (`setup-wazuh.sh` sets
-  it via sudo — it may prompt for the sudo password).
-- **No `vault` CLI on the host** — run Vault commands via
+- **SELinux is enforcing on the host, but Docker's SELinux integration is OFF**
+  (`docker info` SecurityOptions has no `selinux`; `daemon.json` doesn't enable
+  it), so containers aren't SELinux-confined. `:Z` on bind mounts is kept as
+  defence-in-depth (correct if it's ever enabled) but is not what fixed Vault.
+  The original Vault "permission denied" was **ownership**: see below.
+- **Never let dockerd create a bind-mount source.** If `vault/tls` doesn't exist
+  when the container starts, Docker makes it as an empty root-owned dir and
+  `gen-tls.sh` can't write into it. Vault binds now use `create_host_path: false`
+  and `gen-tls.sh` removes a stale empty root-owned `tls/`.
+- Vault data lives at **`/vault/file`** (the image entrypoint chowns it to uid 100);
+  a volume at `/vault/data` stays root-owned -> `mkdir /vault/data/core: permission denied`.
+- Vault `mem_limit` is 512m. At 256m the server + `vault` CLI execs (healthcheck,
+  bootstrap) thrashed the cgroup, piled up in D-state and drove host load to 40+.
+- **setroubleshootd burns CPU** analysing a flood of host-level AVC denials
+  (firewalld->iptables, dockerd->iptables on every port publish, its own rpmdb
+  reads). Not caused by the containers; left alone because it's firewalld/host
+  policy next to the Twingate/Tailscale path. Human decision.
+- Compose **appends** `ports:` across files: the override uses `ports: !override`
+  (1514/1515 on the tailnet IP only; 9200/55000/443 loopback; 514/udp not published).
+- **Never bind-mount into `/var/ossec/etc`** on the manager: the image only seeds
+  the `wazuh_etc` volume when that dir is empty. Custom rules/decoders go under
+  `/wazuh-config-mount/etc/...` (copied at start). After editing rules:
+  `make test-rules` then `docker restart single-node-wazuh.manager-1`.
+- Custom rules: `<field>` defaults to OS_Regex (no `(a|b)` groups, `[classes]`,
+  `{n}`). Use `type="pcre2"`. `make validate` = xmllint only; `make test-rules`
+  runs the real `wazuh-analysisd -t`.
+- Wazuh API passwords need upper+lower+digit+symbol (`vault/genpass.sh`),
+  otherwise the manager crash-loops with `Error 5007`.
+- Indexer `internal_users.yml` is only read on first security-index init;
+  `up.sh` step 6 pushes it with `securityadmin.sh` so rotations take effect.
+- Upstream Wazuh images have no Docker healthcheck: "healthy" = 0 restarts +
+  `wazuh-control status` daemons running + API login 200 + indexer `green`.
+- `vm.max_map_count` must be >= 262144 for the Wazuh indexer (already set).
+- **No `vault` CLI on the host**: run Vault commands via
   `docker exec det-vault vault ...` with the mTLS client-cert env
   (`VAULT_ADDR=https://127.0.0.1:8200`, `VAULT_CACERT=/vault/tls/ca.crt`,
   `VAULT_CLIENT_CERT=/vault/tls/vault-client.crt`, `VAULT_CLIENT_KEY=/vault/tls/vault-client.key`).
 
-## Current state (handoff point)
-- ICS lab decommissioned (was Podman; backed up to `~/ics-lab-backup-*.tar.gz`).
-- Tailscale back up; node `wazuh` @ `100.71.229.86`, online. Twingate fine.
-- `make up` reached the Vault bootstrap, but Vault failed to start:
-  `error loading TLS cert: ... permission denied` — **SELinux** on the bind mount.
-  Fix applied in `vault/docker-compose.yml` (added `:Z`).
-- **Immediate next step:** recreate the Vault container so the `:Z` mount applies,
-  then re-run:
-  ```bash
-  cd ~/ad-lab-automation/detection
-  docker compose -f vault/docker-compose.yml up -d --force-recreate
-  docker logs det-vault --tail 20     # expect NO permission-denied; listener binds
-  make up
-  ```
-  If it still fails: `getenforce` (Enforcing?), `ls -laZ vault/tls` (contexts),
-  and `docker logs det-vault`.
+## Current state (handoff point, 2026-12-30)
+- `make up` completes and is idempotent. Vault: `Initialized true`, `Sealed false`,
+  container healthy. Wazuh indexer (green), manager (all core daemons running,
+  API 200, 1514/1515 on 100.71.229.86), dashboard (admin login 200). 0 restarts.
+- `secret/wazuh` was rotated once to policy-compliant passwords.
+- Custom rules load cleanly (`make test-rules`); not yet confirmed to FIRE on
+  real events: needs agents.
+- Tailscale and Twingate untouched.
+- **Next:** bring up the Azure lab -> `make deploy-agents` -> purple-team loop
+  (attack a technique -> confirm the mapped rule fires -> tune).
+- Open hygiene item: upstream demo users (kibanaro, logstash, readall,
+  snapshotrestore) still have their published default passwords in
+  `internal_users.yml`. Remove or rotate before trusting the indexer.
 
 ## Goal
 Get `make up` to finish with Vault `Sealed: false` and all `wazuh.*` containers
-healthy (`make status`). Then `make deploy-agents` once the Azure lab is up, and
-run the purple-team loop: attack a technique → confirm the mapped rule fires →
-tune. Don't mark done while any container is crash-looping.
+healthy (`make status`). Done 2026-12-30. Then `make deploy-agents` once the Azure lab
+is up, and run the purple-team loop. Don't mark done while any container is crash-looping.

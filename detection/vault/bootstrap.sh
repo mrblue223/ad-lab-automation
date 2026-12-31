@@ -37,7 +37,7 @@ print(str(d).lower() if isinstance(d, bool) else d)
 # `vault status` exits 2 when sealed/uninitialised; under pipefail that would fail
 # any pipeline it feeds. Swallow the code - callers judge by the JSON instead.
 vstatus() { vx status -format=json 2>/dev/null || true; }
-gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }
+gen() { "${DIR}/genpass.sh"; }   # meets the Wazuh API password policy
 
 # ---- wait for the Vault API to answer ---------------------------------------
 echo "Waiting for Vault to respond ..."

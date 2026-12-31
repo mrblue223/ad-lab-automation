@@ -33,7 +33,7 @@ status: ## Containers + Vault status
 
 rotate-secrets: ## Regenerate secret/wazuh in Vault (then run 'make up' to apply)
 	@test -f vault/.secrets/init.json || { echo "Vault not bootstrapped (run 'make up' first)"; exit 1; }
-	@gen() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-28; }; \
+	@gen() { ./vault/genpass.sh; }; \
 	  TOKEN="$$(python3 -c 'import json;print(json.load(open("vault/.secrets/init.json"))["root_token"])')"; \
 	  $(VX) -e VAULT_TOKEN="$$TOKEN" det-vault vault kv put secret/wazuh \
 	    indexer_password="$$(gen)" api_password="$$(gen)" \

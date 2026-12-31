@@ -48,36 +48,50 @@ if [[ "$CUR_MMC" -lt 262144 ]]; then
 fi
 
 # ---- 4. TLS certs (upstream generator) ---------------------------------------
-if [[ ! -f "${SINGLE}/config/wazuh_indexer_ssl_certs/root-ca.pem" ]]; then
+# The generator leaves wazuh_indexer_ssl_certs/ root-owned and mode 0500, so we
+# can't test for files inside it (that check was always false -> a NEW CA on
+# every `make up`). Track success with a stamp we can see instead.
+CERT_STAMP="${SINGLE}/config/.indexer-certs-generated"
+if [[ ! -f "$CERT_STAMP" ]]; then
   echo "Generating indexer/dashboard TLS certs ..."
   ( cd "$SINGLE" && docker compose -f generate-indexer-certs.yml run --rm generator )
+  touch "$CERT_STAMP"
 else
   echo "TLS certs already generated"
 fi
 
-# ---- 5. sync indexer admin hash to INDEXER_PASSWORD --------------------------
-# Upstream ships internal_users.yml with a hash for the default password. We
-# replace the 'admin' hash with a bcrypt hash of OUR Vault password so the env
-# password and the indexer security config agree.
+# ---- 5. sync indexer user hashes to the Vault passwords ------------------------
+# Upstream ships internal_users.yml with hashes of the demo passwords. Replace:
+#   admin        <- INDEXER_PASSWORD   (manager/filebeat + dashboard admin login)
+#   kibanaserver <- DASHBOARD_PASSWORD (the dashboard's own service account)
+# NOTE: the indexer only reads this file when it FIRST creates its security
+# index. up.sh pushes it to the live cluster with securityadmin.sh afterwards,
+# so changes and `make rotate-secrets` actually take effect.
 IU="${SINGLE}/config/wazuh_indexer/internal_users.yml"
+hash_pw() {
+  docker run --rm wazuh/wazuh-indexer:"${WAZUH_DOCKER_TAG#v}" \
+    bash -c 'exec /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh -p "$1"' _ "$1" \
+    2>/dev/null | tail -n1 | tr -d '\r'
+}
 if [[ -f "$IU" ]]; then
-  echo "Hashing INDEXER_PASSWORD for the indexer 'admin' user ..."
-  HASH="$(docker run --rm -i wazuh/wazuh-indexer:"${WAZUH_DOCKER_TAG#v}" \
-            bash -lc 'exec /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh -p "$1"' _ "$INDEXER_PASSWORD" \
-          2>/dev/null | tail -n1 | tr -d '\r')"
-  if [[ -n "$HASH" ]]; then
-    cp "$IU" "${IU}.bak.$(date +%s)"
-    python3 - "$IU" "$HASH" <<'PY'
+  echo "Hashing Vault passwords for indexer users admin + kibanaserver ..."
+  ADMIN_HASH="$(hash_pw "$INDEXER_PASSWORD")"
+  KS_HASH="$(hash_pw "$DASHBOARD_PASSWORD")"
+  if [[ "$ADMIN_HASH" == '$2'* && "$KS_HASH" == '$2'* ]]; then
+    python3 - "$IU" "$ADMIN_HASH" "$KS_HASH" <<'PY'
 import sys, re
-path, newhash = sys.argv[1], sys.argv[2]
+path, admin_h, ks_h = sys.argv[1:4]
 txt = open(path).read()
-txt = re.sub(r'(admin:\s*\n(?:\s+.*\n)*?\s*hash:\s*)"[^"]*"',
-             r'\1"%s"' % newhash, txt, count=1)
+for user, h in (("admin", admin_h), ("kibanaserver", ks_h)):
+    txt, n = re.subn(r'(^%s:\s*\n(?:[ \t]+.*\n)*?[ \t]+hash:\s*)"[^"]*"' % user,
+                     lambda m: m.group(1) + '"%s"' % h, txt, count=1, flags=re.M)
+    if n != 1:
+        sys.exit("could not find %s hash in %s" % (user, path))
 open(path, 'w').write(txt)
-print("internal_users.yml admin hash updated")
+print("internal_users.yml: admin + kibanaserver hashes updated")
 PY
   else
-    echo "WARN: could not compute hash automatically; set it manually in $IU" >&2
+    echo "ERROR: could not compute bcrypt hashes (hash.sh failed)" >&2; exit 1
   fi
 fi
 

@@ -61,7 +61,7 @@ test-rules: ## Parse custom rules/decoders with the real analysisd (xmllint can'
 	@docker run --rm --entrypoint bash \
 	  -v "$(CURDIR)/wazuh-server/config/custom-rules/local_rules.xml:/tmp/local_rules.xml:ro,Z" \
 	  -v "$(CURDIR)/wazuh-server/config/custom-decoders/local_decoder.xml:/tmp/local_decoder.xml:ro,Z" \
-	  $(WAZUH_IMG) -c 'set -e; cp -a /var/ossec/data_tmp/permanent/var/ossec/etc/. /var/ossec/etc/; \
+	  $(WAZUH_IMG) -c 'set -e; cp -a /var/ossec/data_tmp/permanent/. /; cp -a /var/ossec/data_tmp/exclusion/. /; \
 	    cp /tmp/local_rules.xml /var/ossec/etc/rules/local_rules.xml; \
 	    cp /tmp/local_decoder.xml /var/ossec/etc/decoders/local_decoder.xml; \
 	    /var/ossec/bin/wazuh-analysisd -t' && echo "  rules + decoders load OK (wazuh-analysisd -t)"
